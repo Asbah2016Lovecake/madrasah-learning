@@ -1,5 +1,7 @@
 const express = require("express");
 const cors = require("cors");
+const bcrypt = require("bcrypt");
+const pool = require("./db");
 
 const app = express();
 const PORT = 3000;
@@ -11,7 +13,7 @@ app.use(cors({
 
 app.use(express.json());
 
-// Welcome route
+// Home route
 app.get("/", (req, res) => {
     res.send("Madrasah Learning API is running!");
 });
@@ -24,7 +26,84 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+// Student registration
+app.post("/api/register", async (req, res) => {
+    try {
+        const { fullName, email, password } = req.body;
+
+        // Validate input
+        if (!fullName || !email || !password) {
+            return res.status(400).json({
+                message: "All are required."
+            });
+        }
+
+        if (typeof fullName !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string") {
+            return res.status(400).json({
+                message: "Invalid input."
+            });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({
+                message: "Password must contain at least 8 characters."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            return res.status(400).json({
+                message: "Please enter a valid email address."
+            });
+        }
+
+        // Check whether email already exists
+        const existingUser = await pool.query(
+            "SELECT id FROM users WHERE email = $1",
+            [normalizedEmail]
+        );
+
+        if (existingUser.rows.length > 0) {
+            return res.status(409).json({
+                message: "An account with this email already exists."
+            });
+        }
+
+        // Hash password
+        const passwordHash = await bcrypt.hash(password, 12);
+
+        // Create student account
+        const result = await pool.query(
+            `INSERT INTO users
+            (full_name, email, password_hash, role)
+            VALUES ($1, $2, $3, $4)
+            RETURNING id, full_name, email, role, created_at`,
+            [
+                fullName.trim(),
+                normalizedEmail,
+                passwordHash,
+                "student"
+            ]
+        );
+
+        res.status(201).json({
+            message: "Student account created successfully!",
+            user: result.rows[0]
+        });
+
+    } catch (error) {
+        console.error("Registration error:", error.message);
+
+        res.status(500).json({
+            message: "Something went wrong during registration."
+        });
+    }
+});
+
 // Start server
 app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+    console.log(`Madrasah Learning server running on port ${PORT}`);
 });
