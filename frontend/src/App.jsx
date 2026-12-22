@@ -1,116 +1,846 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
 
 function App() {
-  const [formData, setFormData] = useState({
-    fullName: "",
-    email: "",
-    password: "",
-  });
+    const [mode, setMode] = useState("login");
+    const [selectedRole, setSelectedRole] = useState("student");
 
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  function handleChange(event) {
-    setFormData({
-      ...formData,
-      [event.target.name]: event.target.value,
-    });
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-
-    setMessage("");
-    setLoading(true);
-
-    try {
-      const response = await fetch(
-        "http://localhost:3000/api/register",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(formData),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Registration failed.");
-      }
-
-      setMessage(data.message);
-
-      setFormData({
+    const [formData, setFormData] = useState({
         fullName: "",
         email: "",
         password: "",
-      });
+    });
 
-    } catch (error) {
-      setMessage(error.message);
-    } finally {
-      setLoading(false);
+    const [message, setMessage] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const [user, setUser] = useState(() => {
+        const savedUser = localStorage.getItem("user");
+        return savedUser ? JSON.parse(savedUser) : null;
+    });
+
+    const [token, setToken] = useState(() => {
+        return localStorage.getItem("token");
+    });
+
+    const [grade, setGrade] = useState(null);
+    const [gradeLoading, setGradeLoading] = useState(true);
+
+    const [courses, setCourses] = useState([]);
+    const [coursesLoading, setCoursesLoading] = useState(true);
+
+    const [teacherApplications, setTeacherApplications] = useState([]);
+    const [applicationsLoading, setApplicationsLoading] = useState(true);
+
+    const [adminMessage, setAdminMessage] = useState("");
+
+    // Teacher assignment options
+    const [assignmentOptions, setAssignmentOptions] = useState({
+        teachers: [],
+        students: [],
+        gradeCourses: []
+    });
+
+    const [assignmentLoading, setAssignmentLoading] = useState(true);
+
+    // Assign teachers to classes, NOT individual students
+    const [assignmentForm, setAssignmentForm] = useState({
+        teacherId: "",
+        gradeCourseId: ""
+    });
+
+    function handleChange(event) {
+        setFormData({
+            ...formData,
+            [event.target.name]: event.target.value,
+        });
     }
-  }
 
-  return (
-    <main className="register-container">
-      <section className="register-card">
-        <h1>Madrasah</h1>
-        <p>Create your student account</p>
+    async function handleSubmit(event) {
+        event.preventDefault();
 
-        <form onSubmit={handleSubmit}>
-          <label>Full Name</label>
+        setMessage("");
+        setLoading(true);
 
-          <input
-            type="text"
-            name="fullName"
-            placeholder="Enter your full name"
-            value={formData.fullName}
-            onChange={handleChange}
-            required
-          />
+        try {
+            const endpoint =
+                mode === "login"
+                    ? "/api/login"
+                    : "/api/register";
 
-          <label>Email Address</label>
+            const response = await fetch(
+                `http://localhost:3000${endpoint}`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        ...formData,
+                        role: selectedRole,
+                    }),
+                }
+            );
 
-          <input
-            type="email"
-            name="email"
-            placeholder="Enter your email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-          />
+            const data = await response.json();
 
-          <label>Password</label>
+            if (!response.ok) {
+                throw new Error(data.message || "Something went wrong.");
+            }
 
-          <input
-            type="password"
-            name="password"
-            placeholder="Create a password"
-            value={formData.password}
-            onChange={handleChange}
-            minLength={8}
-            required
-          />
+            if (mode === "login") {
+                setUser(data.user);
+                setToken(data.token);
 
-          <button type="submit" disabled={loading}>
-            {loading ? "Creating Account..." : "Create Account"}
-          </button>
-        </form>
+                localStorage.setItem("user", JSON.stringify(data.user));
+                localStorage.setItem("token", data.token);
 
-        {message && (
-          <p role="status" aria-live="polite">
-            {message}
-          </p>
-        )}
-      </section>
-    </main>
-  );
+                setMessage("");
+            } else {
+                setMessage(
+                    selectedRole === "teacher"
+                        ? "Teacher application submitted! Your account is awaiting administrator approval."
+                        : "Student account created successfully! You can now log in."
+                );
+
+                setMode("login");
+
+                setFormData({
+                    fullName: "",
+                    email: "",
+                    password: "",
+                });
+            }
+
+        } catch (error) {
+            setMessage(error.message);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    function logout() {
+        setUser(null);
+        setToken(null);
+        setMessage("");
+        setAdminMessage("");
+
+        localStorage.removeItem("user");
+        localStorage.removeItem("token");
+
+        setFormData({
+            fullName: "",
+            email: "",
+            password: "",
+        });
+
+        setMode("login");
+        setSelectedRole("student");
+    }
+
+    // Approve or reject teacher applications
+    async function updateTeacherApplication(id, status) {
+        try {
+            setAdminMessage("");
+
+            const response = await fetch(
+                `http://localhost:3000/api/admin/teacher-applications/${id}`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ status })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Could not update application."
+                );
+            }
+
+            setTeacherApplications(previousApplications =>
+                previousApplications.filter(
+                    application => application.id !== id
+                )
+            );
+
+            setAdminMessage(data.message);
+
+        } catch (error) {
+            setAdminMessage(error.message);
+        }
+    }
+
+    // Assign a teacher to a grade and course
+    async function handleClassAssignment(event) {
+        event.preventDefault();
+        setAdminMessage("");
+
+        try {
+            const response = await fetch(
+                "http://localhost:3000/api/admin/class-assignments",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify(assignmentForm)
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Could not assign teacher."
+                );
+            }
+
+            setAdminMessage(data.message);
+
+            setAssignmentForm({
+                teacherId: "",
+                gradeCourseId: ""
+            });
+
+        } catch (error) {
+            setAdminMessage(error.message);
+        }
+    }
+
+    // Load student's grade
+    useEffect(() => {
+        async function fetchGrade() {
+            if (!token || user?.role !== "student") {
+                setGradeLoading(false);
+                return;
+            }
+
+            setGradeLoading(true);
+
+            try {
+                const response = await fetch(
+                    "http://localhost:3000/api/my-grade",
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message);
+                }
+
+                setGrade(data.grade);
+
+            } catch (error) {
+                console.error("Grade loading error:", error.message);
+            } finally {
+                setGradeLoading(false);
+            }
+        }
+
+        fetchGrade();
+    }, [token, user]);
+
+    // Load student's courses
+    useEffect(() => {
+        async function fetchCourses() {
+            if (!token || user?.role !== "student") {
+                setCoursesLoading(false);
+                return;
+            }
+
+            setCoursesLoading(true);
+
+            try {
+                const response = await fetch(
+                    "http://localhost:3000/api/my-courses",
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message);
+                }
+
+                setCourses(data.courses);
+
+            } catch (error) {
+                console.error("Courses loading error:", error.message);
+            } finally {
+                setCoursesLoading(false);
+            }
+        }
+
+        fetchCourses();
+    }, [token, user]);
+
+    // Load pending teacher applications
+    useEffect(() => {
+        async function fetchTeacherApplications() {
+            if (!token || !user || user.role !== "admin") {
+                setApplicationsLoading(false);
+                return;
+            }
+
+            setApplicationsLoading(true);
+
+            try {
+                const response = await fetch(
+                    "http://localhost:3000/api/admin/teacher-applications",
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || "Could not load applications."
+                    );
+                }
+
+                setTeacherApplications(data.applications);
+
+            } catch (error) {
+                setAdminMessage(error.message);
+            } finally {
+                setApplicationsLoading(false);
+            }
+        }
+
+        fetchTeacherApplications();
+    }, [token, user]);
+
+    // Load approved teachers and available classes
+    useEffect(() => {
+        async function fetchAssignmentOptions() {
+            if (!token || !user || user.role !== "admin") {
+                setAssignmentLoading(false);
+                return;
+            }
+
+            setAssignmentLoading(true);
+
+            try {
+                const response = await fetch(
+                    "http://localhost:3000/api/admin/assignment-options",
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || "Could not load assignment options."
+                    );
+                }
+
+                setAssignmentOptions(data);
+
+            } catch (error) {
+                setAdminMessage(error.message);
+            } finally {
+                setAssignmentLoading(false);
+            }
+        }
+
+        fetchAssignmentOptions();
+    }, [token, user]);
+
+    // ADMINISTRATOR DASHBOARD
+    if (user && token && user.role === "admin") {
+        return (
+            <div className="dashboard">
+
+                <header className="dashboard-header">
+                    <h1>🔐 Administrator Dashboard</h1>
+
+                    <p>
+                        Welcome, {
+                            user.full_name || user.fullName || "Administrator"
+                        }!
+                    </p>
+
+                    <button onClick={logout}>
+                        Log Out
+                    </button>
+                </header>
+
+                <main className="dashboard-content">
+
+                    <h2>Teacher Applications</h2>
+
+                    <p>
+                        Review applications from teachers
+                        requesting access to the platform.
+                    </p>
+
+                    {adminMessage && (
+                        <p role="status" aria-live="polite">
+                            {adminMessage}
+                        </p>
+                    )}
+
+                    {applicationsLoading ? (
+                        <p>Loading applications...</p>
+                    ) : teacherApplications.length === 0 ? (
+                        <p>No pending teacher applications.</p>
+                    ) : (
+                        teacherApplications.map(application => (
+                            <div
+                                className="dashboard-card"
+                                key={application.id}
+                            >
+                                <h3>{application.full_name}</h3>
+
+                                <p>{application.email}</p>
+
+                                <p>
+                                    Application ID: {application.id}
+                                </p>
+
+                                <p>
+                                    Applied: {
+                                        new Date(
+                                            application.created_at
+                                        ).toLocaleDateString()
+                                    }
+                                </p>
+
+                                <div className="application-actions">
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            updateTeacherApplication(
+                                                application.id,
+                                                "approved"
+                                            )
+                                        }
+                                    >
+                                        ✅ Approve
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (window.confirm(
+                                                "Are you sure you want to reject this application?"
+                                            )) {
+                                                updateTeacherApplication(
+                                                    application.id,
+                                                    "rejected"
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        ❌ Reject
+                                    </button>
+
+                                </div>
+                            </div>
+                        ))
+                    )}
+
+                </main>
+
+                {/* CLASS ASSIGNMENT MANAGEMENT */}
+
+                <section className="assignment-management">
+
+                    <h2>👩‍🏫 Teacher Assignments</h2>
+
+                    <p>
+                        Assign teachers to classes.
+                        Each class consists of a grade and a course.
+                    </p>
+
+                    {assignmentLoading ? (
+                        <p>Loading teachers and classes...</p>
+                    ) : (
+                        <form onSubmit={handleClassAssignment}>
+
+                            <label>Select Teacher</label>
+
+                            <select
+                                value={assignmentForm.teacherId}
+                                onChange={(event) =>
+                                    setAssignmentForm({
+                                        ...assignmentForm,
+                                        teacherId: event.target.value
+                                    })
+                                }
+                                required
+                            >
+                                <option value="">
+                                    Choose a teacher
+                                </option>
+
+                                {assignmentOptions.teachers.map(teacher => (
+                                    <option
+                                        key={teacher.id}
+                                        value={teacher.id}
+                                    >
+                                        {teacher.full_name}
+                                    </option>
+                                ))}
+
+                            </select>
+
+                            <label>Select Class</label>
+
+                            <select
+                                value={assignmentForm.gradeCourseId}
+                                onChange={(event) =>
+                                    setAssignmentForm({
+                                        ...assignmentForm,
+                                        gradeCourseId: event.target.value
+                                    })
+                                }
+                                required
+                            >
+                                <option value="">
+                                    Choose a class
+                                </option>
+
+                                {assignmentOptions.gradeCourses.map(course => (
+                                    <option
+                                        key={course.id}
+                                        value={course.id}
+                                    >
+                                        {course.grade_name} - {course.course_name}
+                                    </option>
+                                ))}
+
+                            </select>
+
+                            <button
+                                type="submit"
+                                disabled={
+                                    !assignmentForm.teacherId ||
+                                    !assignmentForm.gradeCourseId
+                                }
+                            >
+                                Assign Teacher
+                            </button>
+
+                        </form>
+                    )}
+
+                </section>
+
+            </div>
+        );
+    }
+
+    // TEACHER DASHBOARD
+    if (user && token && user.role === "teacher") {
+        return (
+            <main className="dashboard">
+
+                <header className="dashboard-header">
+                    <h1>Madrasah Learning</h1>
+                    <button onClick={logout}>Log Out</button>
+                </header>
+
+                <section className="dashboard-welcome">
+                    <h2>
+                        Welcome, {user.full_name || user.fullName}!
+                    </h2>
+
+                    <p>
+                        Welcome to your Teacher Dashboard.
+                    </p>
+                </section>
+
+                <section className="dashboard-grid">
+
+                    <div className="dashboard-card">
+                        <h3>👩‍🎓 My Students</h3>
+                        <p>View and manage your assigned students.</p>
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>📚 My Courses</h3>
+                        <p>Access your teaching courses.</p>
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>📝 Assignments</h3>
+                        <p>Create and manage assignments.</p>
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>📥 Submissions</h3>
+                        <p>Review students' submitted work.</p>
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>📊 Marking & Results</h3>
+                        <p>Grade work and provide feedback.</p>
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>📖 Learning Library</h3>
+                        <p>Access teaching and learning documents.</p>
+                    </div>
+
+                </section>
+
+            </main>
+        );
+    }
+
+    // STUDENT DASHBOARD
+    if (user && token && user.role === "student") {
+        return (
+            <main className="dashboard">
+
+                <header className="dashboard-header">
+                    <h1>Madrasah Learning</h1>
+                    <button onClick={logout}>Log Out</button>
+                </header>
+
+                <section className="dashboard-welcome">
+                    <h2>
+                        Welcome, {user.full_name || user.fullName}!
+                    </h2>
+
+                    <p>
+                        Your learning journey starts here.
+                    </p>
+                </section>
+
+                <section className="dashboard-grid">
+
+                    <div className="dashboard-card">
+                        <h3>🎓 My Grade</h3>
+
+                        {gradeLoading ? (
+                            <p>Loading your grade...</p>
+                        ) : grade ? (
+                            <p>{grade.grade_name}</p>
+                        ) : (
+                            <p>No grade assigned yet.</p>
+                        )}
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>📚 My Courses</h3>
+
+                        {coursesLoading ? (
+                            <p>Loading your courses...</p>
+                        ) : courses.length > 0 ? (
+                            <ul>
+                                {courses.map(course => (
+                                    <li key={course.id}>
+                                        <strong>{course.course_name}</strong>
+
+                                        {course.description && (
+                                            <p>{course.description}</p>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p>No courses found for your grade.</p>
+                        )}
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>📄 Learning Documents</h3>
+                        <p>Read your study materials.</p>
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>📝 Assignments</h3>
+                        <p>View and complete your assignments.</p>
+                    </div>
+
+                    <div className="dashboard-card">
+                        <h3>🏆 My Results</h3>
+                        <p>View your released marks and feedback.</p>
+                    </div>
+
+                </section>
+
+            </main>
+        );
+    }
+
+    // LOGIN AND REGISTRATION
+    return (
+        <main className="register-container">
+
+            <section className="register-card">
+
+                <h1>Madrasah</h1>
+
+                <div className="role-selection">
+
+                    <button
+                        type="button"
+                        className={
+                            selectedRole === "student" ? "active-role" : ""
+                        }
+                        onClick={() => setSelectedRole("student")}
+                    >
+                        🎓 Student
+                    </button>
+
+                    <button
+                        type="button"
+                        className={
+                            selectedRole === "teacher" ? "active-role" : ""
+                        }
+                        onClick={() => setSelectedRole("teacher")}
+                    >
+                        👩‍🏫 Teacher
+                    </button>
+
+                    {mode === "login" && (
+                        <button
+                            type="button"
+                            className={
+                                selectedRole === "admin" ? "active-role" : ""
+                            }
+                            onClick={() => setSelectedRole("admin")}
+                        >
+                            🔐 Admin
+                        </button>
+                    )}
+
+                </div>
+
+                <p>
+                    {mode === "login"
+                        ? selectedRole === "admin"
+                            ? "Administrator sign in."
+                            : "Welcome back! Sign in to continue."
+                        : selectedRole === "teacher"
+                            ? "Apply for a teacher account."
+                            : "Create your student account."
+                    }
+                </p>
+
+                <form onSubmit={handleSubmit}>
+
+                    {mode === "register" && (
+                        <>
+                            <label>Full Name</label>
+
+                            <input
+                                type="text"
+                                name="fullName"
+                                placeholder="Enter your full name"
+                                value={formData.fullName}
+                                onChange={handleChange}
+                                required
+                            />
+                        </>
+                    )}
+
+                    <label>Email Address</label>
+
+                    <input
+                        type="email"
+                        name="email"
+                        placeholder="Enter your email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <label>Password</label>
+
+                    <input
+                        type="password"
+                        name="password"
+                        placeholder="Enter your password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        minLength={8}
+                        required
+                    />
+
+                    <button type="submit" disabled={loading}>
+                        {loading
+                            ? "Please wait..."
+                            : mode === "login"
+                                ? "Log In"
+                                : "Create Account"
+                        }
+                    </button>
+
+                </form>
+
+                {message && (
+                    <p role="status" aria-live="polite">
+                        {message}
+                    </p>
+                )}
+
+                <p>
+                    {mode === "login"
+                        ? "Don't have an account?"
+                        : "Already have an account?"
+                    }
+
+                    {" "}
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMode(
+                                mode === "login" ? "register" : "login"
+                            );
+
+                            setMessage("");
+
+                            setSelectedRole(
+                                selectedRole === "admin"
+                                    ? "student"
+                                    : selectedRole
+                            );
+
+                            setFormData({
+                                fullName: "",
+                                email: "",
+                                password: "",
+                            });
+                        }}
+                    >
+                        {mode === "login" ? "Register" : "Log In"}
+                    </button>
+                </p>
+
+            </section>
+
+        </main>
+    );
 }
 
 export default App;
