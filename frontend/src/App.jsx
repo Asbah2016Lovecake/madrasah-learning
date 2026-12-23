@@ -11,6 +11,16 @@ function App() {
         password: "",
     });
 
+    // Teacher's assigned classes
+    const [teacherClasses, setTeacherClasses] = useState([]);
+    const [teacherClassesLoading, setTeacherClassesLoading] = useState(true);
+    const [teacherClassesError, setTeacherClassesError] = useState("");
+    // Teacher's students
+const [teacherStudents, setTeacherStudents] = useState([]);
+const [teacherStudentsLoading, setTeacherStudentsLoading] = useState(true);
+const [teacherStudentsError, setTeacherStudentsError] = useState("");
+        // Teacher's assigned classes
+    
     const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(false);
 
@@ -170,6 +180,27 @@ function App() {
             );
 
             setAdminMessage(data.message);
+            // Refresh approved teachers after an approval
+if (status === "approved") {
+    const optionsResponse = await fetch(
+        "http://localhost:3000/api/admin/assignment-options",
+        {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        }
+    );
+
+    const optionsData = await optionsResponse.json();
+
+    if (!optionsResponse.ok) {
+        throw new Error(
+            optionsData.message || "Could not refresh teacher list."
+        );
+    }
+
+    setAssignmentOptions(optionsData);
+}
 
         } catch (error) {
             setAdminMessage(error.message);
@@ -555,65 +586,202 @@ function App() {
             </div>
         );
     }
+    // Load classes assigned to the logged-in teacher
+useEffect(() => {
+    async function fetchTeacherClasses() {
+        if (!token || !user || user.role !== "teacher") {
+            setTeacherClassesLoading(false);
+            return;
+        }
 
-    // TEACHER DASHBOARD
-    if (user && token && user.role === "teacher") {
-        return (
-            <main className="dashboard">
+        setTeacherClassesLoading(true);
+        setTeacherClassesError("");
 
-                <header className="dashboard-header">
-                    <h1>Madrasah Learning</h1>
-                    <button onClick={logout}>Log Out</button>
-                </header>
+        try {
+            const response = await fetch(
+                "http://localhost:3000/api/teacher/my-classes",
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
 
-                <section className="dashboard-welcome">
-                    <h2>
-                        Welcome, {user.full_name || user.fullName}!
-                    </h2>
+            const data = await response.json();
 
-                    <p>
-                        Welcome to your Teacher Dashboard.
-                    </p>
-                </section>
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Could not load your classes."
+                );
+            }
 
-                <section className="dashboard-grid">
+            setTeacherClasses(data.classes || []);
 
-                    <div className="dashboard-card">
-                        <h3>👩‍🎓 My Students</h3>
-                        <p>View and manage your assigned students.</p>
-                    </div>
-
-                    <div className="dashboard-card">
-                        <h3>📚 My Courses</h3>
-                        <p>Access your teaching courses.</p>
-                    </div>
-
-                    <div className="dashboard-card">
-                        <h3>📝 Assignments</h3>
-                        <p>Create and manage assignments.</p>
-                    </div>
-
-                    <div className="dashboard-card">
-                        <h3>📥 Submissions</h3>
-                        <p>Review students' submitted work.</p>
-                    </div>
-
-                    <div className="dashboard-card">
-                        <h3>📊 Marking & Results</h3>
-                        <p>Grade work and provide feedback.</p>
-                    </div>
-
-                    <div className="dashboard-card">
-                        <h3>📖 Learning Library</h3>
-                        <p>Access teaching and learning documents.</p>
-                    </div>
-
-                </section>
-
-            </main>
-        );
+        } catch (error) {
+            setTeacherClassesError(error.message);
+        } finally {
+            setTeacherClassesLoading(false);
+        }
     }
 
+    fetchTeacherClasses();
+}, [token, user]);
+// Load students in the teacher's assigned classes
+useEffect(() => {
+    async function fetchTeacherStudents() {
+        if (!token || !user || user.role !== "teacher") {
+            setTeacherStudentsLoading(false);
+            return;
+        }
+
+        setTeacherStudentsLoading(true);
+        setTeacherStudentsError("");
+
+        try {
+            const response = await fetch(
+                "http://localhost:3000/api/teacher/my-students",
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Could not load your students."
+                );
+            }
+
+            setTeacherStudents(data.students || []);
+
+        } catch (error) {
+            setTeacherStudentsError(error.message);
+        } finally {
+            setTeacherStudentsLoading(false);
+        }
+    }
+
+    fetchTeacherStudents();
+}, [token, user]);
+
+   // TEACHER DASHBOARD
+if (user && token && user.role === "teacher") {
+    return (
+        <main className="dashboard">
+
+            <header className="dashboard-header">
+                <h1>🌙⭐ Madrasah Learning</h1>
+                <button onClick={logout}>Log Out</button>
+            </header>
+
+            <section className="dashboard-welcome">
+                <h2>
+                    Welcome, {user.full_name || user.fullName}!
+                </h2>
+
+                <p>Welcome to your Teacher Dashboard.</p>
+            </section>
+
+            <section className="dashboard-grid">
+
+                <div className="dashboard-card">
+                    <h3>🏫 My Assigned Classes</h3>
+
+                    {teacherClassesLoading ? (
+                        <p>Loading your classes...</p>
+                    ) : teacherClassesError ? (
+                        <p role="alert">{teacherClassesError}</p>
+                    ) : teacherClasses.length > 0 ? (
+                        <ul>
+                            {teacherClasses.map(classItem => (
+                                <li key={classItem.assignment_id}>
+                                    <strong>{classItem.grade_name}</strong>
+                                    <p>{classItem.course_name}</p>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p>
+                            You have not been assigned any classes yet.
+                        </p>
+                    )}
+                </div>
+
+                <div className="dashboard-card">
+    <h3>👩‍🎓 My Students</h3>
+
+    {teacherStudentsLoading ? (
+        <p>Loading your students...</p>
+    ) : teacherStudentsError ? (
+        <p role="alert">{teacherStudentsError}</p>
+    ) : teacherStudents.length > 0 ? (
+
+        Object.values(
+            teacherStudents.reduce((groups, student) => {
+                const key = student.grade_course_id;
+
+                if (!groups[key]) {
+                    groups[key] = {
+                        grade_name: student.grade_name,
+                        course_name: student.course_name,
+                        students: []
+                    };
+                }
+
+                groups[key].students.push(student);
+
+                return groups;
+            }, {})
+        ).map(classGroup => (
+            <div key={`${classGroup.grade_name}-${classGroup.course_name}`}>
+                <h4>
+                    {classGroup.grade_name} | {classGroup.course_name}
+                </h4>
+
+                <ul>
+                    {classGroup.students.map(student => (
+                        <li key={student.student_id}>
+                            {student.student_name}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        ))
+
+    ) : (
+        <p>No students are enrolled in your assigned classes yet.</p>
+    )}
+</div>
+
+
+                <div className="dashboard-card">
+                    <h3>📝 Assignments</h3>
+                    <p>Create and manage assignments.</p>
+                </div>
+
+                <div className="dashboard-card">
+                    <h3>📥 Submissions</h3>
+                    <p>Review students' submitted work.</p>
+                </div>
+
+                <div className="dashboard-card">
+                    <h3>📊 Marking & Results</h3>
+                    <p>Grade work and provide feedback.</p>
+                </div>
+
+                <div className="dashboard-card">
+                    <h3>📖 Learning Library</h3>
+                    <p>Access teaching and learning documents.</p>
+                </div>
+
+            </section>
+
+        </main>
+    );
+}
     // STUDENT DASHBOARD
     if (user && token && user.role === "student") {
         return (

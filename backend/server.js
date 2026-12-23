@@ -1,4 +1,4 @@
-```javascript
+
 const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcrypt");
@@ -539,7 +539,109 @@ app.post(
         }
     }
 );
+// ========================================
+// TEACHER: MY ASSIGNED CLASSES
+// ========================================
 
+app.get(
+    "/api/teacher/my-classes",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            // Only teachers can access this endpoint
+            if (req.user.role !== "teacher") {
+                return res.status(403).json({
+                    message: "Teacher access required."
+                });
+            }
+
+            const result = await pool.query(
+                `SELECT
+                    tca.id AS assignment_id,
+                    gc.id AS grade_course_id,
+                    g.grade_name,
+                    c.course_name
+                 FROM teacher_class_assignments tca
+                 JOIN grade_courses gc
+                    ON tca.grade_course_id = gc.id
+                 JOIN grades g
+                    ON gc.grade_id = g.id
+                 JOIN courses c
+                    ON gc.course_id = c.id
+                 WHERE tca.teacher_id = $1
+                 ORDER BY g.id, c.course_name`,
+                [req.user.id]
+            );
+
+            return res.json({
+                classes: result.rows
+            });
+
+        } catch (error) {
+            console.error("Teacher classes error:", error);
+
+            return res.status(500).json({
+                message: "Could not load your assigned classes."
+            });
+        }
+    }
+);
+// ========================================
+// TEACHER: MY STUDENTS
+// ========================================
+
+app.get(
+    "/api/teacher/my-students",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            // Only teachers can access this endpoint
+            if (req.user.role !== "teacher") {
+                return res.status(403).json({
+                    message: "Teacher access required."
+                });
+            }
+
+            const result = await pool.query(
+                `SELECT
+                    tca.id AS assignment_id,
+                    gc.id AS grade_course_id,
+                    g.grade_name,
+                    c.course_name,
+                    u.id AS student_id,
+                    u.full_name AS student_name,
+                    se.enrolled_at
+                 FROM teacher_class_assignments tca
+                 JOIN grade_courses gc
+                    ON tca.grade_course_id = gc.id
+                 JOIN grades g
+                    ON gc.grade_id = g.id
+                 JOIN courses c
+                    ON gc.course_id = c.id
+                 JOIN student_enrollments se
+                    ON se.grade_id = gc.grade_id
+                 JOIN users u
+                    ON u.id = se.student_id
+                 WHERE tca.teacher_id = $1
+                 AND u.role = 'student'
+                 AND u.account_status = 'approved'
+                 ORDER BY g.id, c.course_name, u.full_name`,
+                [req.user.id]
+            );
+
+            return res.json({
+                students: result.rows
+            });
+
+        } catch (error) {
+            console.error("Teacher students error:", error);
+
+            return res.status(500).json({
+                message: "Could not load your students."
+            });
+        }
+    }
+);
 // ========================================
 // START SERVER
 // ========================================
@@ -547,4 +649,3 @@ app.post(
 app.listen(PORT, () => {
     console.log(`Madrasah Learning server running on port ${PORT}`);
 });
-```
