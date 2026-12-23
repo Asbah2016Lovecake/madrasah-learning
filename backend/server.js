@@ -643,6 +643,205 @@ app.get(
     }
 );
 // ========================================
+// TEACHER: CREATE ASSIGNMENT
+// ========================================
+
+app.post(
+    "/api/teacher/assignments",
+    authenticateToken,
+    async (req, res) => {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({
+                message: "Teacher access required."
+            });
+        }
+
+        const {
+            gradeCourseId,
+            title,
+            instructions,
+            dueDate,
+            questions,
+            isPublished
+        } = req.body;
+
+        // Validate basic assignment information
+        if (
+            !gradeCourseId ||
+            !Number.isInteger(Number(gradeCourseId)) ||
+            !title ||
+            !title.trim() ||
+            !Array.isArray(questions) ||
+            questions.length === 0
+        ) {
+            return res.status(400).json({
+                message: "Please provide a class, title and at least one question."
+            });
+        }
+
+        if (
+            isPublished !== undefined &&
+            typeof isPublished !== "boolean"
+        ) {
+            return res.status(400).json({
+                message: "Publication status must be true or false."
+            });
+        }
+
+        // Validate due date
+        if (
+            dueDate &&
+            Number.isNaN(Date.parse(dueDate))
+        ) {
+            return res.status(400).json({
+                message: "Please provide a valid due date."
+            });
+        }
+
+        const allowedTypes = [
+            "multiple_choice",
+            "short_answer",
+            "long_answer"
+        ];
+
+        // Validate every question
+        for (const question of questions) {
+            if (
+                !question.questionText ||
+                !question.questionText.trim() ||
+                !allowedTypes.includes(question.questionType) ||
+                !Number.isInteger(Number(question.marks)) ||
+                Number(question.marks) <= 0
+            ) {
+                return res.status(400).json({
+                    message: "One or more questions contain invalid information."
+                });
+            }
+
+            if (question.questionType === "multiple_choice") {
+                if (
+                    !Array.isArray(question.options) ||
+                    question.options.length < 2 ||
+                    question.options.some(
+                        option =>
+                            typeof option !== "string" ||
+                            !option.trim()
+                    ) ||
+                    typeof question.correctAnswer !== "string" ||
+                    !question.options.includes(question.correctAnswer)
+                ) {
+                    return res.status(400).json({
+                        message: "Multiple-choice questions need at least two options and a valid correct answer."
+                    });
+                }
+            }
+        }
+
+        let connection;
+
+        try {
+            connection = await pool.connect();
+
+            await connection.query("BEGIN");
+
+            // Make sure this teacher is assigned to the selected class
+            const classCheck = await connection.query(
+                `SELECT id
+                 FROM teacher_class_assignments
+                 WHERE teacher_id = $1
+                 AND grade_course_id = $2`,
+                [req.user.id, gradeCourseId]
+            );
+
+            if (classCheck.rows.length === 0) {
+                await connection.query("ROLLBACK");
+
+                return res.status(403).json({
+                    message: "You are not assigned to this class."
+                });
+            }
+
+            // Create the assignment
+            const assignmentResult = await connection.query(
+                `INSERT INTO assignments (
+                    teacher_id,
+                    grade_course_id,
+                    title,
+                    instructions,
+                    due_date,
+                    is_published
+                )
+                VALUES ($1, $2, $3, $4, $5, $6)
+                RETURNING id`,
+                [
+                    req.user.id,
+                    gradeCourseId,
+                    title.trim(),
+                    instructions || null,
+                    dueDate || null,
+                    isPublished === true
+                ]
+            );
+
+            const assignmentId = assignmentResult.rows[0].id;
+
+            // Create its questions
+            for (let index = 0; index < questions.length; index++) {
+                const question = questions[index];
+
+                await connection.query(
+                    `INSERT INTO assignment_questions (
+                        assignment_id,
+                        question_text,
+                        question_type,
+                        marks,
+                        question_order,
+                        options,
+                        correct_answer
+                    )
+                    VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                    [
+                        assignmentId,
+                        question.questionText.trim(),
+                        question.questionType,
+                        Number(question.marks),
+                        index + 1,
+                        question.questionType === "multiple_choice"
+                            ? JSON.stringify(question.options)
+                            : null,
+                        question.correctAnswer || null
+                    ]
+                );
+            }
+
+            await connection.query("COMMIT");
+
+            return res.status(201).json({
+                message: isPublished === true
+                    ? "Assignment published successfully!"
+                    : "Assignment saved as a draft!",
+                assignmentId
+            });
+
+        } catch (error) {
+            if (connection) {
+                await connection.query("ROLLBACK");
+            }
+
+            console.error("Create assignment error:", error);
+
+            return res.status(500).json({
+                message: "Could not create the assignment."
+            });
+
+        } finally {
+            if (connection) {
+                connection.release();
+            }
+        }
+    }
+);
+// ========================================
 // START SERVER
 // ========================================
 
