@@ -874,399 +874,388 @@ function App() {
     // ========================================
 
     if (user && token && user.role === "teacher") {
-        return (
-            <main className="dashboard">
+    return (
+        <main className="dashboard">
 
-                <header className="dashboard-header">
-                    <h1>🌙⭐ Madrasah Learning</h1>
-                    <button onClick={logout}>Log Out</button>
-                </header>
+            <header className="dashboard-header">
+                <h1>TEST VERSION 123 🌙⭐ Madrasah Learning</h1>
+                <button onClick={logout}>Log Out</button>
+            </header>
 
-                <section className="dashboard-welcome">
-                    <h2>
-                        Welcome, {user.full_name || user.fullName}!
-                    </h2>
+            <section className="dashboard-welcome">
+                <h2>
+                    Welcome, {user.full_name || user.fullName}!
+                </h2>
+                <p>Welcome to your Teacher Dashboard.</p>
+            </section>
 
-                    <p>Welcome to your Teacher Dashboard.</p>
-                </section>
+            {/* TEACHER DASHBOARD CARDS */}
 
-                <section className="dashboard-grid">
+            <section className="dashboard-grid">
 
-                    {/* ASSIGNED CLASSES */}
+                {/* ASSIGNED CLASSES */}
 
-                    <div className="dashboard-card">
-                        <h3>🏫 My Assigned Classes</h3>
+                <div className="dashboard-card">
+                    <h3>🏫 My Assigned Classes</h3>
 
-                        {teacherClassesLoading ? (
-                            <p>Loading your classes...</p>
-                        ) : teacherClassesError ? (
-                            <p role="alert">{teacherClassesError}</p>
-                        ) : teacherClasses.length > 0 ? (
-                            <ul>
-                                {teacherClasses.map(classItem => (
-                                    <li key={classItem.assignment_id}>
-                                        <strong>{classItem.grade_name}</strong>
-                                        <p>{classItem.course_name}</p>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : (
-                            <p>
-                                You have not been assigned any classes yet.
-                            </p>
-                        )}
-                    </div>
-
-                    {/* MY STUDENTS */}
-
-                    <div className="dashboard-card">
-                        <h3>👩‍🎓 My Students</h3>
-
-                        {teacherStudentsLoading ? (
-                            <p>Loading your students...</p>
-                        ) : teacherStudentsError ? (
-                            <p role="alert">{teacherStudentsError}</p>
-                        ) : teacherStudents.length > 0 ? (
-
-                            Object.values(
-                                teacherStudents.reduce((groups, student) => {
-                                    const key = student.grade_course_id;
-
-                                    if (!groups[key]) {
-                                        groups[key] = {
-                                            grade_name: student.grade_name,
-                                            course_name: student.course_name,
-                                            students: []
-                                        };
-                                    }
-
-                                    groups[key].students.push(student);
-
-                                    return groups;
-                                }, {})
-                            ).map(classGroup => (
-                                <div
-                                    key={`${classGroup.grade_name}-${classGroup.course_name}`}
-                                >
-                                    <h4>
-                                        {classGroup.grade_name} | {classGroup.course_name}
-                                    </h4>
-
-                                    <ul>
-                                        {classGroup.students.map(student => (
-                                            <li key={student.student_id}>
-                                                {student.student_name}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            ))
-
-                        ) : (
-                            <p>
-                                No students are enrolled in your assigned classes yet.
-                            </p>
-                        )}
-                    </div>
-
-                    {/* ASSIGNMENTS */}
-
-                    <div className="dashboard-card">
-                        <h3>📝 Assignments</h3>
-                        <p>Create and manage assignments.</p>
-
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setShowAssignmentForm(!showAssignmentForm)
-                            }
-                        >
-                            {showAssignmentForm
-                                ? "Close"
-                                : "➕ Create Assignment"}
-                        </button>
-                    </div>
-
-                    <div className="dashboard-card">
-                        <h3>📥 Submissions</h3>
-                        <p>Review students' submitted work.</p>
-                    </div>
-
-                    <div className="dashboard-card">
-                        <h3>📊 Marking & Results</h3>
-                        <p>Grade work and provide feedback.</p>
-                    </div>
-
-                    <div className="dashboard-card">
-                        <h3>📖 Learning Library</h3>
-                        <p>Access teaching and learning documents.</p>
-                    </div>
-
-                </section>
-
-                {/* TEACHER ASSIGNMENT CREATION FORM */}
-
-                {showAssignmentForm && (
-                    <section className="dashboard-card">
-
-                        <h2>📝 Create Assignment</h2>
-
-                        <label>Select Class</label>
-
-                        <select
-                            value={teacherAssignmentForm.gradeCourseId}
-                            onChange={(e) =>
-                                setTeacherAssignmentForm({
-                                    ...teacherAssignmentForm,
-                                    gradeCourseId: e.target.value
-                                })
-                            }
-                        >
-                            <option value="">Choose a class</option>
-
+                    {teacherClassesLoading ? (
+                        <p>Loading your classes...</p>
+                    ) : teacherClassesError ? (
+                        <p role="alert">{teacherClassesError}</p>
+                    ) : teacherClasses.length > 0 ? (
+                        <ul>
                             {teacherClasses.map(classItem => (
-                                <option
-                                    key={classItem.grade_course_id}
-                                    value={classItem.grade_course_id}
-                                >
-                                    {classItem.grade_name} | {classItem.course_name}
-                                </option>
+                                <li key={classItem.assignment_id}>
+                                    <strong>{classItem.grade_name}</strong>
+                                    <p>{classItem.course_name}</p>
+                                </li>
                             ))}
-                        </select>
+                        </ul>
+                    ) : (
+                        <p>You have not been assigned any classes yet.</p>
+                    )}
+                </div>
 
-                        <label>Assignment Title</label>
+                {/* MY STUDENTS */}
 
-                        <input
-                            type="text"
-                            value={teacherAssignmentForm.title}
-                            onChange={(e) =>
-                                setTeacherAssignmentForm({
-                                    ...teacherAssignmentForm,
-                                    title: e.target.value
-                                })
-                            }
-                            placeholder="Enter assignment title"
-                        />
+                <div className="dashboard-card">
+                    <h3>👩‍🎓 My Students</h3>
 
-                        <label>Instructions</label>
+                    {teacherStudentsLoading ? (
+                        <p>Loading your students...</p>
+                    ) : teacherStudentsError ? (
+                        <p role="alert">{teacherStudentsError}</p>
+                    ) : teacherStudents.length > 0 ? (
 
-                        <textarea
-                            value={teacherAssignmentForm.instructions}
-                            onChange={(e) =>
-                                setTeacherAssignmentForm({
-                                    ...teacherAssignmentForm,
-                                    instructions: e.target.value
-                                })
-                            }
-                            placeholder="Explain what students need to do"
-                        />
+                        Object.values(
+                            teacherStudents.reduce((groups, student) => {
+                                const key = student.grade_course_id;
 
-                        <label>Due Date</label>
+                                if (!groups[key]) {
+                                    groups[key] = {
+                                        grade_name: student.grade_name,
+                                        course_name: student.course_name,
+                                        students: []
+                                    };
+                                }
 
-                        <input
-                            type="datetime-local"
-                            value={teacherAssignmentForm.dueDate}
-                            onChange={(e) =>
-                                setTeacherAssignmentForm({
-                                    ...teacherAssignmentForm,
-                                    dueDate: e.target.value
-                                })
-                            }
-                        />
+                                groups[key].students.push(student);
+                                return groups;
+                            }, {})
+                        ).map(classGroup => (
+                            <div key={`${classGroup.grade_name}-${classGroup.course_name}`}>
+                                <h4>
+                                    {classGroup.grade_name} | {classGroup.course_name}
+                                </h4>
 
-                        <hr />
+                                <ul>
+                                    {classGroup.students.map(student => (
+                                        <li key={student.student_id}>
+                                            {student.student_name}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ))
 
-                        <h3>❓ Assignment Questions</h3>
+                    ) : (
+                        <p>No students are enrolled in your assigned classes yet.</p>
+                    )}
+                </div>
 
-                        <label>Question</label>
+                {/* ASSIGNMENTS */}
+<div className="dashboard-card">
+    <h3>📝 Assignments</h3>
+    <p>Create and manage assignments.</p>
 
-                        <textarea
-                            value={newQuestion.questionText}
-                            onChange={(e) =>
-                                setNewQuestion({
-                                    ...newQuestion,
-                                    questionText: e.target.value
-                                })
-                            }
-                            placeholder="Write your question here"
-                        />
+    <button
+        type="button"
+        onClick={() => {
+            alert("The Create Assignment button was clicked!");
+            setShowAssignmentForm(previous => !previous);
+        }}
+    >
+        {showAssignmentForm ? "FORM OPEN" : "FORM CLOSED"}
+    </button>
+</div>
 
-                        <label>Question Type</label>
+                {/* SUBMISSIONS */}
 
-                        <select
-                            value={newQuestion.questionType}
-                            onChange={(e) =>
-                                setNewQuestion({
-                                    ...newQuestion,
-                                    questionType: e.target.value,
-                                    options: ["", ""],
-                                    correctAnswer: ""
-                                })
-                            }
-                        >
-                            <option value="multiple_choice">
-                                Multiple Choice
+                <div className="dashboard-card">
+                    <h3>📥 Submissions</h3>
+                    <p>Review students' submitted work.</p>
+                </div>
+
+                {/* MARKING */}
+
+                <div className="dashboard-card">
+                    <h3>📊 Marking & Results</h3>
+                    <p>Grade work and provide feedback.</p>
+                </div>
+
+                {/* LEARNING LIBRARY */}
+
+                <div className="dashboard-card">
+                    <h3>📖 Learning Library</h3>
+                    <p>Access teaching and learning documents.</p>
+                </div>
+
+            </section>
+
+            {/* CREATE ASSIGNMENT FORM */}
+            <h1 style={{ color: "red" }}>
+    FORM SECTION REACHED!
+</h1>
+<p style={{ color: "red", fontSize: "24px" }}>
+    DEBUG: Form state is {String(showAssignmentForm)}
+</p>
+            {showAssignmentForm && (
+                <section className="dashboard-card">
+                    <h1 style={{ color: "red" }}>TEST: ASSIGNMENT FORM IS OPEN</h1>
+
+                    <h2>📝 Create Assignment</h2>
+
+                    <label>Select Class</label>
+
+                    <select
+                        value={teacherAssignmentForm.gradeCourseId}
+                        onChange={(e) =>
+                            setTeacherAssignmentForm({
+                                ...teacherAssignmentForm,
+                                gradeCourseId: e.target.value
+                            })
+                        }
+                    >
+                        <option value="">Choose a class</option>
+
+                        {teacherClasses.map(classItem => (
+                            <option
+                                key={classItem.grade_course_id}
+                                value={classItem.grade_course_id}
+                            >
+                                {classItem.grade_name} | {classItem.course_name}
                             </option>
+                        ))}
+                    </select>
 
-                            <option value="short_answer">
-                                Short Answer
-                            </option>
+                    <label>Assignment Title</label>
 
-                            <option value="long_answer">
-                                Long Answer
-                            </option>
-                        </select>
+                    <input
+                        type="text"
+                        value={teacherAssignmentForm.title}
+                        onChange={(e) =>
+                            setTeacherAssignmentForm({
+                                ...teacherAssignmentForm,
+                                title: e.target.value
+                            })
+                        }
+                        placeholder="Enter assignment title"
+                    />
 
-                        <label>Marks</label>
+                    <label>Instructions</label>
 
-                        <input
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={newQuestion.marks}
-                            onChange={(e) =>
-                                setNewQuestion({
-                                    ...newQuestion,
-                                    marks: e.target.value
-                                })
-                            }
-                        />
+                    <textarea
+                        value={teacherAssignmentForm.instructions}
+                        onChange={(e) =>
+                            setTeacherAssignmentForm({
+                                ...teacherAssignmentForm,
+                                instructions: e.target.value
+                            })
+                        }
+                        placeholder="Explain what students need to do"
+                    />
 
-                        {/* MULTIPLE CHOICE OPTIONS */}
+                    <label>Due Date</label>
 
-                        {newQuestion.questionType === "multiple_choice" && (
-                            <div>
-                                <h4>Answer Options</h4>
+                    <input
+                        type="datetime-local"
+                        value={teacherAssignmentForm.dueDate}
+                        onChange={(e) =>
+                            setTeacherAssignmentForm({
+                                ...teacherAssignmentForm,
+                                dueDate: e.target.value
+                            })
+                        }
+                    />
 
-                                {newQuestion.options.map((option, index) => (
-                                    <div key={index}>
+                    <hr />
+
+                    <h3>❓ Assignment Questions</h3>
+
+                    <label>Question</label>
+
+                    <textarea
+                        value={newQuestion.questionText}
+                        onChange={(e) =>
+                            setNewQuestion({
+                                ...newQuestion,
+                                questionText: e.target.value
+                            })
+                        }
+                        placeholder="Write your question here"
+                    />
+
+                    <label>Question Type</label>
+
+                    <select
+                        value={newQuestion.questionType}
+                        onChange={(e) =>
+                            setNewQuestion({
+                                ...newQuestion,
+                                questionType: e.target.value,
+                                options: ["", ""],
+                                correctAnswer: ""
+                            })
+                        }
+                    >
+                        <option value="multiple_choice">Multiple Choice</option>
+                        <option value="short_answer">Short Answer</option>
+                        <option value="long_answer">Long Answer</option>
+                    </select>
+
+                    <label>Marks</label>
+
+                    <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={newQuestion.marks}
+                        onChange={(e) =>
+                            setNewQuestion({
+                                ...newQuestion,
+                                marks: e.target.value
+                            })
+                        }
+                    />
+
+                    {/* MULTIPLE CHOICE OPTIONS */}
+
+                    {newQuestion.questionType === "multiple_choice" && (
+                        <div>
+                            <h4>Answer Options</h4>
+
+                            {newQuestion.options.map((option, index) => (
+                                <div key={index}>
+                                    <input
+                                        type="text"
+                                        value={option}
+                                        placeholder={`Option ${index + 1}`}
+                                        onChange={(e) => {
+                                            const updatedOptions = [
+                                                ...newQuestion.options
+                                            ];
+
+                                            updatedOptions[index] = e.target.value;
+
+                                            setNewQuestion({
+                                                ...newQuestion,
+                                                options: updatedOptions,
+                                                correctAnswer:
+                                                    newQuestion.correctAnswer === option
+                                                        ? ""
+                                                        : newQuestion.correctAnswer
+                                            });
+                                        }}
+                                    />
+
+                                    <label>
                                         <input
-                                            type="text"
+                                            type="radio"
+                                            name="correctAnswer"
                                             value={option}
-                                            placeholder={`Option ${index + 1}`}
-                                            onChange={(e) => {
-                                                const updatedOptions = [
-                                                    ...newQuestion.options
-                                                ];
-
-                                                updatedOptions[index] = e.target.value;
-
+                                            checked={
+                                                option !== "" &&
+                                                newQuestion.correctAnswer === option
+                                            }
+                                            onChange={() =>
                                                 setNewQuestion({
                                                     ...newQuestion,
-                                                    options: updatedOptions,
-                                                    correctAnswer:
-                                                        newQuestion.correctAnswer === option
-                                                            ? ""
-                                                            : newQuestion.correctAnswer
-                                                });
-                                            }}
+                                                    correctAnswer: option
+                                                })
+                                            }
                                         />
+                                        Correct answer
+                                    </label>
+                                </div>
+                            ))}
 
-                                        <label>
-                                            <input
-                                                type="radio"
-                                                name="correctAnswer"
-                                                value={option}
-                                                checked={
-                                                    option !== "" &&
-                                                    newQuestion.correctAnswer === option
-                                                }
-                                                onChange={() =>
-                                                    setNewQuestion({
-                                                        ...newQuestion,
-                                                        correctAnswer: option
-                                                    })
-                                                }
-                                            />
-                                            Correct answer
-                                        </label>
-                                    </div>
-                                ))}
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setNewQuestion({
+                                        ...newQuestion,
+                                        options: [
+                                            ...newQuestion.options,
+                                            ""
+                                        ]
+                                    })
+                                }
+                            >
+                                ➕ Add Option
+                            </button>
+                        </div>
+                    )}
 
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setNewQuestion({
-                                            ...newQuestion,
-                                            options: [
-                                                ...newQuestion.options,
-                                                ""
-                                            ]
-                                        })
-                                    }
-                                >
-                                    ➕ Add Option
-                                </button>
-                            </div>
-                        )}
+                    {/* ADD QUESTION */}
 
-                        {/* ADD QUESTION */}
+                    <button type="button" onClick={addQuestion}>
+                        ➕ Add Question
+                    </button>
 
-                        <button
-                            type="button"
-                            onClick={addQuestion}
-                        >
-                            ➕ Add Question
-                        </button>
+                    {assignmentMessage && (
+                        <p role="status">{assignmentMessage}</p>
+                    )}
 
-                        {assignmentMessage && (
-                            <p role="status">
-                                {assignmentMessage}
+                    {/* QUESTIONS ADDED */}
+
+                    <h4>
+                        Questions Added: {teacherAssignmentForm.questions.length}
+                    </h4>
+
+                    {teacherAssignmentForm.questions.map((question, index) => (
+                        <div key={index}>
+                            <strong>
+                                {index + 1}. {question.questionText}
+                            </strong>
+
+                            <p>
+                                {question.questionType.replace("_", " ")} |
+                                {" "}{question.marks} marks
                             </p>
-                        )}
 
-                        {/* QUESTIONS ALREADY ADDED */}
+                            <button
+                                type="button"
+                                onClick={() => removeQuestion(index)}
+                            >
+                                Remove Question
+                            </button>
+                        </div>
+                    ))}
 
-                        <h4>
-                            Questions Added: {
-                                teacherAssignmentForm.questions.length
-                            }
-                        </h4>
+                    <hr />
 
-                        {teacherAssignmentForm.questions.map((question, index) => (
-                            <div key={index}>
-                                <strong>
-                                    {index + 1}. {question.questionText}
-                                </strong>
+                    {/* SAVE AND PUBLISH */}
 
-                                <p>
-                                    {question.questionType.replace("_", " ")} |
-                                    {" "}{question.marks} marks
-                                </p>
+                    <button
+                        type="button"
+                        onClick={() => saveTeacherAssignment(false)}
+                    >
+                        💾 Save Draft
+                    </button>
 
-                                <button
-                                    type="button"
-                                    onClick={() => removeQuestion(index)}
-                                >
-                                    Remove Question
-                                </button>
-                            </div>
-                        ))}
+                    <button
+                        type="button"
+                        onClick={() => saveTeacherAssignment(true)}
+                    >
+                        🚀 Publish Assignment
+                    </button>
 
-                        <hr />
+                </section>
+            )}
 
-                        {/* SAVE AND PUBLISH */}
-
-                        <button
-                            type="button"
-                            onClick={() => saveTeacherAssignment(false)}
-                        >
-                            💾 Save Draft
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => saveTeacherAssignment(true)}
-                        >
-                            🚀 Publish Assignment
-                        </button>
-
-                    </section>
-                )}
-
-            </main>
-        );
-    }
+        </main>
+    );
+}
 
     // ========================================
     // STUDENT DASHBOARD
