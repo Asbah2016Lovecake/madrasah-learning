@@ -4,7 +4,9 @@ const cors = require("cors");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const pool = require("./db");
-
+const multer = require("multer");
+const { randomUUID } = require("crypto");
+const supabase = require("./supabase");
 const app = express();
 const PORT = 3000;
 
@@ -335,6 +337,340 @@ app.get(
     }
 );
 
+
+// ========================================
+// STUDENT: MY PUBLISHED ASSIGNMENTS
+// ========================================
+
+app.get(
+    "/api/student/assignments",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "student") {
+                return res.status(403).json({
+                    message: "Only students can access assignments."
+                });
+            }
+
+            const assignmentResult = await pool.query(
+                `SELECT
+                    a.id,
+                    a.title,
+                    a.instructions,
+                    a.due_date,
+                    a.created_at,
+                    a.available_from,
+                    gc.id AS grade_course_id,
+                    g.grade_name,
+                    c.course_name
+                 FROM assignments a
+                 JOIN grade_courses gc
+                    ON a.grade_course_id = gc.id
+                 JOIN student_enrollments se
+                    ON se.grade_id = gc.grade_id
+                 JOIN grades g
+                    ON gc.grade_id = g.id
+                 JOIN courses c
+                    ON gc.course_id = c.id
+                 WHERE se.student_id = $1
+                   AND a.is_published = TRUE
+                   AND (
+                       a.available_from IS NULL
+                       OR a.available_from <= NOW()
+                   )
+                 ORDER BY a.created_at DESC`,
+                [req.user.id]
+            );
+
+            const assignments = assignmentResult.rows;
+
+            if (assignments.length === 0) {
+                return res.json({
+                    assignments: []
+                });
+            }
+
+            const assignmentIds = assignments.map(
+                assignment => assignment.id
+            );
+
+            const questionResult = await pool.query(
+                `SELECT
+                    id,
+                    assignment_id,
+                    question_text,
+                    question_type,
+                    marks,
+                    question_order,
+                    options
+                 FROM assignment_questions
+                 WHERE assignment_id = ANY($1::bigint[])
+                 ORDER BY question_order ASC`,
+                [assignmentIds]
+            );
+
+            const questionsByAssignment = {};
+
+            for (const question of questionResult.rows) {
+                if (!questionsByAssignment[question.assignment_id]) {
+                    questionsByAssignment[question.assignment_id] = [];
+                }
+
+                questionsByAssignment[question.assignment_id].push(
+                    question
+                );
+            }
+
+            const assignmentsWithQuestions = assignments.map(
+                assignment => ({
+                    ...assignment,
+                    questions:
+                        questionsByAssignment[assignment.id] || []
+                })
+            );
+
+            return res.json({
+                assignments: assignmentsWithQuestions
+            });
+
+        } catch (error) {
+            console.error("Student assignments error:", error);
+
+            return res.status(500).json({
+                message: "Could not retrieve your assignments."
+            });
+        }
+    }
+);
+// ========================================
+// STUDENT: SUBMIT ASSIGNMENT
+// ========================================
+
+app.post(
+    "/api/student/assignments/:assignmentId/submit",
+    authenticateToken,
+    async (req, res) => {
+        let connection;
+
+        try {
+            // Only students may submit assignments
+            if (req.user.role !== "student") {
+                return res.status(403).json({
+                    message: "Only students can submit assignments."
+                });
+            }
+
+            const assignmentId = Number(req.params.assignmentId);
+            const answers = req.body.answers;
+
+            if (
+                !Number.isSafeInteger(assignmentId) ||
+                assignmentId <= 0 ||
+                !answers ||
+                typeof answers !== "object" ||
+                Array.isArray(answers)
+            ) {
+                return res.status(400).json({
+                    message: "Invalid assignment or answers."
+                });
+            }
+
+            connection = await pool.connect();
+
+            await connection.query("BEGIN");
+
+            // Confirm that this assignment is published
+            // and belongs to the student's enrolled grade.
+            const assignmentCheck = await connection.query(
+                `SELECT a.id
+                 FROM assignments a
+                 JOIN grade_courses gc
+                    ON a.grade_course_id = gc.id
+                 JOIN student_enrollments se
+                    ON se.grade_id = gc.grade_id
+                 WHERE a.id = $1
+                   AND se.student_id = $2
+                   AND a.is_published = TRUE
+                   AND (
+                       a.available_from IS NULL
+                       OR a.available_from <= NOW()
+                   )`,
+                [assignmentId, req.user.id]
+            );
+
+            if (assignmentCheck.rows.length === 0) {
+                await connection.query("ROLLBACK");
+
+                return res.status(404).json({
+                    message: "Assignment not found or not available to you."
+                });
+            }
+
+            // Retrieve the questions belonging to this assignment.
+            // Correct answers are used only for validation, never returned.
+            const questionResult = await connection.query(
+                `SELECT
+                    id,
+                    question_type,
+                    options
+                 FROM assignment_questions
+                 WHERE assignment_id = $1
+                 ORDER BY question_order ASC`,
+                [assignmentId]
+            );
+
+            const questions = questionResult.rows;
+
+            if (questions.length === 0) {
+                await connection.query("ROLLBACK");
+
+                return res.status(400).json({
+                    message: "This assignment has no questions."
+                });
+            }
+
+            // Make sure the student answered every question.
+            const questionIds = questions.map(
+                question => String(question.id)
+            );
+
+            const submittedQuestionIds = Object.keys(answers);
+
+            const hasUnknownQuestion = submittedQuestionIds.some(
+                id => !questionIds.includes(id)
+            );
+
+            if (
+                hasUnknownQuestion ||
+                submittedQuestionIds.length !== questions.length
+            ) {
+                await connection.query("ROLLBACK");
+
+                return res.status(400).json({
+                    message: "Please answer every question before submitting."
+                });
+            }
+
+            // Validate each answer.
+            for (const question of questions) {
+                const questionId = String(question.id);
+                const answer = answers[questionId];
+
+                if (typeof answer !== "string") {
+                    await connection.query("ROLLBACK");
+
+                    return res.status(400).json({
+                        message: "One or more answers are invalid."
+                    });
+                }
+
+                if (question.question_type === "multiple_choice") {
+                    const options = Array.isArray(question.options)
+                        ? question.options
+                        : [];
+
+                    if (!options.includes(answer)) {
+                        await connection.query("ROLLBACK");
+
+                        return res.status(400).json({
+                            message: "One or more selected options are invalid."
+                        });
+                    }
+
+                } else if (question.question_type === "long_answer") {
+                    if (
+                        !answer.trim() ||
+                        answer.length > 10000
+                    ) {
+                        await connection.query("ROLLBACK");
+
+                        return res.status(400).json({
+                            message: "Please provide a valid written answer."
+                        });
+                    }
+
+                } else {
+                    await connection.query("ROLLBACK");
+
+                    return res.status(400).json({
+                        message: "This assignment contains an unsupported question type."
+                    });
+                }
+            }
+
+            // Create the submission.
+            const submissionResult = await connection.query(
+                `INSERT INTO student_submissions (
+                    assignment_id,
+                    student_id,
+                    status
+                 )
+                 VALUES ($1, $2, 'submitted')
+                 RETURNING id, submitted_at`,
+                [assignmentId, req.user.id]
+            );
+
+            const submission = submissionResult.rows[0];
+
+            // Save every answer.
+            for (const question of questions) {
+                await connection.query(
+                    `INSERT INTO student_answers (
+                        submission_id,
+                        question_id,
+                        answer_text
+                     )
+                     VALUES ($1, $2, $3)`,
+                    [
+                        submission.id,
+                        question.id,
+                        answers[String(question.id)]
+                    ]
+                );
+            }
+
+            // Save everything together.
+            await connection.query("COMMIT");
+
+            return res.status(201).json({
+                message: "Assignment submitted successfully!",
+                submissionId: submission.id,
+                submittedAt: submission.submitted_at
+            });
+
+        } catch (error) {
+            if (connection) {
+                await connection.query("ROLLBACK").catch(
+                    rollbackError => {
+                        console.error(
+                            "Submission rollback error:",
+                            rollbackError
+                        );
+                    }
+                );
+            }
+
+            // The database prevents a second attempt.
+            if (error.code === "23505") {
+                return res.status(409).json({
+                    message: "You have already submitted this assignment."
+                });
+            }
+
+            console.error("Submit assignment error:", error);
+
+            return res.status(500).json({
+                message: "Could not submit your assignment."
+            });
+
+        } finally {
+            if (connection) {
+                connection.release();
+            }
+        }
+    }
+);
 // ========================================
 // ADMIN: PENDING TEACHER APPLICATIONS
 // ========================================
@@ -474,6 +810,7 @@ app.get(
 // ========================================
 
 app.post(
+   
     "/api/admin/class-assignments",
     authenticateToken,
     requireAdmin,
@@ -841,6 +1178,237 @@ app.post(
         }
     }
 );
+// ========================================
+// TEACHER: GET OWN ASSIGNMENTS
+// ========================================
+
+app.get(
+    "/api/teacher/assignments",
+    authenticateToken,
+    async (req, res) => {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({
+                message: "Teacher access required."
+            });
+        }
+
+        try {
+            // Get assignments created by this teacher
+            const assignmentResult = await pool.query(
+                `SELECT
+                    a.id,
+                    a.title,
+                    a.instructions,
+                    a.due_date,
+                    a.created_at,
+                    a.available_from,
+                    a.is_published,
+                    a.grade_course_id,
+                    g.grade_name,
+                    c.course_name
+                 FROM assignments a
+                 JOIN grade_courses gc
+                    ON a.grade_course_id = gc.id
+                 JOIN grades g
+                    ON gc.grade_id = g.id
+                 JOIN courses c
+                    ON gc.course_id = c.id
+                 WHERE a.teacher_id = $1
+                 ORDER BY a.created_at DESC`,
+                [req.user.id]
+            );
+
+            const assignments = assignmentResult.rows;
+
+            // If the teacher has no assignments
+            if (assignments.length === 0) {
+                return res.status(200).json({
+                    assignments: []
+                });
+            }
+
+            // Get all questions belonging to these assignments
+            const assignmentIds = assignments.map(
+                assignment => assignment.id
+            );
+
+            const questionResult = await pool.query(
+                `SELECT
+                    id,
+                    assignment_id,
+                    question_text,
+                    question_type,
+                    marks,
+                    question_order,
+                    options,
+                    correct_answer
+                 FROM assignment_questions
+                 WHERE assignment_id = ANY($1::bigint[])
+                 ORDER BY question_order ASC`,
+                [assignmentIds]
+            );
+
+            // Attach questions to their assignments
+            const questionMap = new Map();
+
+            for (const question of questionResult.rows) {
+                const assignmentId = String(question.assignment_id);
+
+                if (!questionMap.has(assignmentId)) {
+                    questionMap.set(assignmentId, []);
+                }
+
+                questionMap.get(assignmentId).push(question);
+            }
+
+            const assignmentsWithQuestions = assignments.map(
+                assignment => ({
+                    ...assignment,
+                    questions:
+                        questionMap.get(String(assignment.id)) || []
+                })
+            );
+
+            return res.status(200).json({
+                assignments: assignmentsWithQuestions
+            });
+
+        } catch (error) {
+            console.error(
+                "Get teacher assignments error:",
+                error
+            );
+
+            return res.status(500).json({
+                message: "Could not retrieve assignments."
+            });
+        }
+    }
+);
+
+// ========================================
+// ADMIN: STUDENT ENROLMENT OPTIONS
+// ========================================
+
+app.get(
+    "/api/admin/student-enrolment-options",
+    authenticateToken,
+    requireAdmin,
+    async (req, res) => {
+        try {
+            const [studentsResult, gradesResult] = await Promise.all([
+                pool.query(
+                    `SELECT
+                        u.id,
+                        u.full_name,
+                        u.email,
+                        se.grade_id,
+                        g.grade_name
+                     FROM users u
+                     LEFT JOIN student_enrollments se
+                        ON se.student_id = u.id
+                     LEFT JOIN grades g
+                        ON se.grade_id = g.id
+                     WHERE u.role = 'student'
+                       AND u.account_status = 'approved'
+                     ORDER BY u.full_name`
+                ),
+
+                pool.query(
+                    `SELECT id, grade_name
+                     FROM grades
+                     ORDER BY id`
+                )
+            ]);
+
+            return res.json({
+                students: studentsResult.rows,
+                grades: gradesResult.rows
+            });
+
+        } catch (error) {
+            console.error("Student enrolment options error:", error);
+
+            return res.status(500).json({
+                message: "Could not load student enrolment options."
+            });
+        }
+    }
+);
+// ========================================
+// ADMIN: ENROL STUDENT IN A GRADE
+// ========================================
+
+app.post(
+    "/api/admin/student-enrolments",
+    authenticateToken,
+    requireAdmin,
+    async (req, res) => {
+        try {
+            const { studentId, gradeId } = req.body;
+
+            if (!studentId || !gradeId) {
+                return res.status(400).json({
+                    message: "Please select a student and a grade."
+                });
+            }
+
+            // Confirm the selected account is an approved student.
+            const studentResult = await pool.query(
+                `SELECT id
+                 FROM users
+                 WHERE id = $1
+                   AND role = 'student'
+                   AND account_status = 'approved'`,
+                [studentId]
+            );
+
+            if (studentResult.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Approved student not found."
+                });
+            }
+
+            // Confirm the grade exists.
+            const gradeResult = await pool.query(
+                `SELECT id
+                 FROM grades
+                 WHERE id = $1`,
+                [gradeId]
+            );
+
+            if (gradeResult.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Grade not found."
+                });
+            }
+
+            // Create or update the student's enrolment.
+            const result = await pool.query(
+                `INSERT INTO student_enrollments
+                    (student_id, grade_id)
+                 VALUES ($1, $2)
+                 ON CONFLICT (student_id)
+                 DO UPDATE SET grade_id = EXCLUDED.grade_id
+                 RETURNING student_id, grade_id`,
+                [studentId, gradeId]
+            );
+
+            return res.json({
+                message: "Student enrolled successfully!",
+                enrolment: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Student enrolment error:", error);
+
+            return res.status(500).json({
+                message: "Could not enrol student."
+            });
+        }
+    }
+);
+
 // ========================================
 // START SERVER
 // ========================================

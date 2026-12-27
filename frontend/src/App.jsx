@@ -3,6 +3,26 @@ import "./App.css";
 
 function App() {
     const [mode, setMode] = useState("login");
+    // ========================================
+// LIGHT AND DARK THEME
+// ========================================
+const [documentUploadLoading, setDocumentUploadLoading] = useState(false);
+const [documentUploadMessage, setDocumentUploadMessage] = useState("");
+const [documentUploadError, setDocumentUploadError] = useState("");
+const [theme, setTheme] = useState(() => {
+    return localStorage.getItem("madrasah-theme") || "light";
+});
+
+useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("madrasah-theme", theme);
+}, [theme]);
+
+function toggleTheme() {
+    setTheme(current =>
+        current === "light" ? "dark" : "light"
+    );
+}
     const [selectedRole, setSelectedRole] = useState("student");
 
     const [formData, setFormData] = useState({
@@ -36,7 +56,19 @@ function App() {
 
     const [courses, setCourses] = useState([]);
     const [coursesLoading, setCoursesLoading] = useState(true);
+    // ========================================
+// STUDENT ASSIGNMENTS
+// ========================================
 
+const [studentAssignments, setStudentAssignments] = useState([]);
+const [studentAssignmentsLoading, setStudentAssignmentsLoading] = useState(false);
+const [studentAssignmentsError, setStudentAssignmentsError] = useState("");
+
+const [selectedStudentAssignment, setSelectedStudentAssignment] = useState(null);
+const [studentAnswers, setStudentAnswers] = useState({});
+const [submissionLoading, setSubmissionLoading] = useState(false);
+const [submissionError, setSubmissionError] = useState("");
+const [submissionSuccess, setSubmissionSuccess] = useState("");
     // ========================================
     // TEACHER INFORMATION
     // ========================================
@@ -69,6 +101,26 @@ function App() {
         teacherId: "",
         gradeCourseId: ""
     });
+    // ========================================
+// ADMIN: STUDENT ENROLMENTS
+// ========================================
+
+const [studentEnrolmentOptions, setStudentEnrolmentOptions] = useState({
+    students: [],
+    grades: []
+});
+
+const [studentEnrolments, setStudentEnrolments] = useState([]);
+
+const [studentEnrolmentLoading, setStudentEnrolmentLoading] = useState(false);
+
+const [studentEnrolmentForm, setStudentEnrolmentForm] = useState({
+    studentId: "",
+    gradeId: ""
+});
+
+const [studentEnrolmentMessage, setStudentEnrolmentMessage] = useState("");
+const [studentEnrolmentError, setStudentEnrolmentError] = useState("");
 
     // ========================================
     // TEACHER ASSIGNMENT CREATION
@@ -92,7 +144,13 @@ function App() {
 
     const [showAssignmentForm, setShowAssignmentForm] = useState(false);
     const [assignmentMessage, setAssignmentMessage] = useState("");
+// ========================================
+// TEACHER: SAVED ASSIGNMENTS
+// ========================================
 
+const [teacherAssignments, setTeacherAssignments] = useState([]);
+const [teacherAssignmentsLoading, setTeacherAssignmentsLoading] = useState(false);
+const [teacherAssignmentsError, setTeacherAssignmentsError] = useState("");
     // ========================================
     // TEACHER: ADD QUESTION
     // ========================================
@@ -216,6 +274,7 @@ function App() {
             }
 
             setAssignmentMessage(data.message);
+            await loadTeacherAssignments();
 
             setTeacherAssignmentForm({
                 gradeCourseId: "",
@@ -237,6 +296,40 @@ function App() {
             setAssignmentMessage(error.message);
         }
     }
+    // ========================================
+// TEACHER: LOAD SAVED ASSIGNMENTS
+// ========================================
+
+async function loadTeacherAssignments() {
+    setTeacherAssignmentsLoading(true);
+    setTeacherAssignmentsError("");
+
+    try {
+        const response = await fetch(
+            "http://localhost:3000/api/teacher/assignments",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load assignments."
+            );
+        }
+
+        setTeacherAssignments(data.assignments || []);
+
+    } catch (error) {
+        setTeacherAssignmentsError(error.message);
+    } finally {
+        setTeacherAssignmentsLoading(false);
+    }
+}
 
     // ========================================
     // GENERAL FORM HANDLING
@@ -248,6 +341,222 @@ function App() {
             [event.target.name]: event.target.value
         }));
     }
+
+// ========================================
+// LOAD STUDENT ASSIGNMENTS
+// ========================================
+
+async function loadStudentAssignments() {
+    setStudentAssignmentsLoading(true);
+    setStudentAssignmentsError("");
+
+    try {
+        const response = await fetch(
+            "http://localhost:3000/api/student/assignments",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load assignments."
+            );
+        }
+
+        setStudentAssignments(data.assignments || []);
+
+    } catch (error) {
+        console.error("Student assignments error:", error);
+        setStudentAssignmentsError(error.message);
+
+    } finally {
+        setStudentAssignmentsLoading(false);
+    }
+}
+// ========================================
+// STUDENT: SUBMIT ASSIGNMENT
+// ========================================
+
+async function submitStudentAssignment() {
+    if (!selectedStudentAssignment || submissionLoading) {
+        return;
+    }
+
+    setSubmissionLoading(true);
+    setSubmissionError("");
+    setSubmissionSuccess("");
+
+    try {
+        const response = await fetch(
+            `http://localhost:3000/api/student/assignments/${selectedStudentAssignment.id}/submit`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    answers: studentAnswers
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not submit your assignment."
+            );
+        }
+
+        setSubmissionSuccess(data.message);
+        setStudentAnswers({});
+
+    } catch (error) {
+        console.error("Submit assignment error:", error);
+        setSubmissionError(error.message);
+
+    } finally {
+        setSubmissionLoading(false);
+    }
+}
+// ========================================
+// ADMIN: LOAD STUDENT ENROLMENTS
+// ========================================
+
+async function loadStudentEnrolmentOptions() {
+    setStudentEnrolmentLoading(true);
+    setStudentEnrolmentError("");
+
+    try {
+        const response = await fetch(
+            "http://localhost:3000/api/admin/student-enrolment-options",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load student enrolments."
+            );
+        }
+
+        setStudentEnrolmentOptions({
+            students: data.students || [],
+            grades: data.grades || []
+        });
+console.log("Students received from backend:", data.students);
+        setStudentEnrolments(data.students || []);
+
+    } catch (error) {
+        console.error("Student enrolment loading error:", error);
+        setStudentEnrolmentError(error.message);
+
+    } finally {
+        setStudentEnrolmentLoading(false);
+    }
+}
+// ========================================
+// ADMIN: ASSIGN STUDENT GRADE
+// ========================================
+async function handleDocumentUpload(event) {
+    event.preventDefault();
+
+    setDocumentUploadLoading(true);
+    setDocumentUploadMessage("");
+    setDocumentUploadError("");
+
+    try {
+        const formData = new FormData(event.currentTarget);
+
+        const response = await fetch(
+            "http://localhost:3000/api/admin/learning-documents",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Document upload failed.");
+        }
+
+        setDocumentUploadMessage(data.message);
+        event.currentTarget.reset();
+
+    } catch (error) {
+        setDocumentUploadError(error.message);
+
+    } finally {
+        setDocumentUploadLoading(false);
+    }
+}
+async function handleStudentEnrolment(event) {
+    event.preventDefault();
+
+    setStudentEnrolmentMessage("");
+    setStudentEnrolmentError("");
+
+    if (
+        !studentEnrolmentForm.studentId ||
+        !studentEnrolmentForm.gradeId
+    ) {
+        setStudentEnrolmentError(
+            "Please select a student and a grade."
+        );
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "http://localhost:3000/api/admin/student-enrolments",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify(studentEnrolmentForm)
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not assign student grade."
+            );
+        }
+
+        setStudentEnrolmentMessage(data.message);
+
+        setStudentEnrolmentForm({
+            studentId: "",
+            gradeId: ""
+        });
+
+        await loadStudentEnrolmentOptions();
+
+    } catch (error) {
+        console.error("Student enrolment error:", error);
+        setStudentEnrolmentError(error.message);
+    }
+}
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -698,7 +1007,42 @@ function App() {
 
         fetchTeacherStudents();
     }, [token, user]);
+    // ========================================
+// LOAD ASSIGNMENTS FOR STUDENTS
+// ========================================
 
+useEffect(() => {
+    if (!token || !user || user.role !== "student") {
+        setStudentAssignmentsLoading(false);
+        return;
+    }
+
+    loadStudentAssignments();
+}, [token, user]);
+// ========================================
+// TEACHER: LOAD ASSIGNMENTS
+// ========================================
+
+useEffect(() => {
+    if (!token || !user || user.role !== "teacher") {
+        setTeacherAssignmentsLoading(false);
+        return;
+    }
+
+    loadTeacherAssignments();
+}, [token, user]);
+// ========================================
+// ADMIN: LOAD STUDENT ENROLMENTS
+// ========================================
+
+useEffect(() => {
+    if (!token || !user || user.role !== "admin") {
+        setStudentEnrolmentLoading(false);
+        return;
+    }
+
+    loadStudentEnrolmentOptions();
+}, [token, user]);
     // ========================================
     // ADMINISTRATOR DASHBOARD
     // ========================================
@@ -721,6 +1065,13 @@ function App() {
                     <button onClick={logout}>
                         Log Out
                     </button>
+                    <button
+    type="button"
+    className="theme-toggle"
+    onClick={toggleTheme}
+>
+    {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
+</button>
                 </header>
 
                 <main className="dashboard-content">
@@ -882,7 +1233,203 @@ function App() {
                     )}
 
                 </section>
+{/* ADMIN: STUDENT ENROLMENTS */}
 
+<section className="assignment-management">
+
+    <h2>🎓 Manage Student Enrolments</h2>
+
+    <p>
+        Assign students to grades or change their existing grade.
+        Their courses will update automatically.
+    </p>
+
+    {studentEnrolmentMessage && (
+        <p role="status">
+            ✅ {studentEnrolmentMessage}
+        </p>
+    )}
+
+    {studentEnrolmentError && (
+        <p role="alert">
+            ❌ {studentEnrolmentError}
+        </p>
+    )}
+
+    {studentEnrolmentLoading ? (
+        <p>Loading students and grades...</p>
+    ) : (
+        <>
+            <form onSubmit={handleStudentEnrolment}>
+
+                <label>Select Student</label>
+
+                <select
+                    value={studentEnrolmentForm.studentId}
+                    onChange={event =>
+                        setStudentEnrolmentForm(previous => ({
+                            ...previous,
+                            studentId: event.target.value
+                        }))
+                    }
+                    required
+                >
+                    <option value="">Choose a student</option>
+
+                    {studentEnrolmentOptions.students.map(student => (
+                        <option key={student.id} value={student.id}>
+                            {student.full_name}
+                        </option>
+                    ))}
+                </select>
+
+                <label>Select Grade</label>
+
+                <select
+                    value={studentEnrolmentForm.gradeId}
+                    onChange={event =>
+                        setStudentEnrolmentForm(previous => ({
+                            ...previous,
+                            gradeId: event.target.value
+                        }))
+                    }
+                    required
+                >
+                    <option value="">Choose a grade</option>
+
+                    {studentEnrolmentOptions.grades.map(grade => (
+                        <option key={grade.id} value={grade.id}>
+                            {grade.grade_name}
+                        </option>
+                    ))}
+                </select>
+
+                <button
+                    type="submit"
+                    disabled={
+                        !studentEnrolmentForm.studentId ||
+                        !studentEnrolmentForm.gradeId
+                    }
+                >
+                    🎓 Assign Grade
+                </button>
+
+            </form>
+
+            <hr />
+
+            <h3>Current Student Enrolments</h3>
+
+            {studentEnrolments.length === 0 ? (
+                <p>No approved students found.</p>
+            ) : (
+                studentEnrolments.map(student => (
+                    <div
+                        className="dashboard-card"
+                        key={student.id}
+                    >
+                        <h4>{student.full_name}</h4>
+
+                        <p>{student.email}</p>
+
+                        <p>
+                            <strong>Current Grade:</strong>{" "}
+                            {student.grade_name || "Not enrolled"}
+                        </p>
+                    </div>
+                ))
+            )}
+        </>
+    )}
+
+</section>
+{/* ADMIN: OFFICIAL LEARNING LIBRARY */}
+
+<section className="assignment-management">
+
+    <h2>📚 Official Learning Library</h2>
+
+    <p>
+        Upload official Madrasah Teacher books and
+        learning documents for students and teachers.
+    </p>
+
+    {documentUploadMessage && (
+        <p role="status">
+            ✅ {documentUploadMessage}
+        </p>
+    )}
+
+    {documentUploadError && (
+        <p role="alert">
+            ❌ {documentUploadError}
+        </p>
+    )}
+
+    <form
+        onSubmit={handleDocumentUpload}
+        encType="multipart/form-data"
+    >
+
+        <label>Document Title</label>
+
+        <input
+            type="text"
+            name="title"
+            placeholder="e.g. Grade 6 Aqaaid Book"
+            maxLength="200"
+            required
+        />
+
+        <label>Description</label>
+
+        <textarea
+            name="description"
+            placeholder="Describe this learning document..."
+            rows="4"
+        />
+
+        <label>Select Class / Course</label>
+
+        <select
+            name="grade_course_id"
+            required
+            defaultValue=""
+        >
+            <option value="" disabled>
+                Choose a class
+            </option>
+
+            {assignmentOptions.gradeCourses.map(course => (
+                <option key={course.id} value={course.id}>
+                    {course.grade_name} - {course.course_name}
+                </option>
+            ))}
+        </select>
+
+        <label>Select PDF Document</label>
+
+        <input
+            type="file"
+            name="document"
+            accept=".pdf,application/pdf"
+            required
+        />
+
+        <p>PDF files only. Maximum file size: 25 MB.</p>
+
+        <button
+            type="submit"
+            disabled={documentUploadLoading}
+        >
+            {documentUploadLoading
+                ? "Uploading..."
+                : "📤 Upload Official Document"}
+        </button>
+
+    </form>
+
+</section>
             </div>
         );
     }
@@ -894,11 +1441,21 @@ function App() {
     if (user && token && user.role === "teacher") {
         return (
             <main className="dashboard">
+<header className="dashboard-header">
+    <h1>🌙⭐ Madrasah Learning</h1>
 
-                <header className="dashboard-header">
-                    <h1>🌙⭐ Madrasah Learning</h1>
-                    <button onClick={logout}>Log Out</button>
-                </header>
+    <div className="header-actions">
+        <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+        >
+            {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
+        </button>
+
+        <button onClick={logout}>Log Out</button>
+    </div>
+</header>
 
                 <section className="dashboard-welcome">
                     <h2>
@@ -1008,7 +1565,72 @@ function App() {
                         </button>
                     </div>
 
-                    {/* SUBMISSIONS */}
+                                        {/* SAVED ASSIGNMENTS */}
+
+                    <div className="dashboard-card">
+                        <h3>📚 My Saved Assignments</h3>
+
+                        <button
+                            type="button"
+                            onClick={loadTeacherAssignments}
+                        >
+                            🔄 Refresh Assignments
+                        </button>
+
+                        {teacherAssignmentsLoading ? (
+                            <p>Loading assignments...</p>
+                        ) : teacherAssignmentsError ? (
+                            <p role="alert">{teacherAssignmentsError}</p>
+                        ) : teacherAssignments.length > 0 ? (
+
+                            teacherAssignments.map(assignment => (
+                                <div key={assignment.id}>
+                                    <hr />
+
+                                    <h4>{assignment.title}</h4>
+
+                                    <p>
+                                        <strong>Class:</strong>{" "}
+                                        {assignment.grade_name}
+                                    </p>
+
+                                    <p>
+                                        <strong>Course:</strong>{" "}
+                                        {assignment.course_name}
+                                    </p>
+
+                                    <p>
+                                        <strong>Due date:</strong>{" "}
+                                        {assignment.due_date
+                                            ? new Date(
+                                                assignment.due_date
+                                            ).toLocaleString()
+                                            : "No due date"}
+                                    </p>
+
+                                    <p>
+                                        <strong>Status:</strong>{" "}
+                                        {assignment.is_published
+                                            ? "🟢 Published"
+                                            : "📝 Draft"}
+                                    </p>
+
+                                    <p>
+                                        <strong>Questions:</strong>{" "}
+                                        {assignment.questions?.length || 0}
+                                    </p>
+                                </div>
+                            ))
+
+                        ) : (
+                            <p>
+                                You haven't created any assignments yet.
+                            </p>
+                        )}
+                    </div>
+
+
+                
 
                     <div className="dashboard-card">
                         <h3>📥 Submissions</h3>
@@ -1031,19 +1653,7 @@ function App() {
 
                     {/* CREATE ASSIGNMENT FORM */}
 
-                    {(
-    <section
-        className="dashboard-card"
-        style={{
-            border: "5px solid red",
-            padding: "30px",
-            margin: "30px",
-            background: "yellow"
-        }}
-    >
-        <h2>TEST: CAN YOU SEE THIS BOX?</h2>
-    </section>
-)}                                           
+                    {showAssignmentForm && (
                         <section className="dashboard-card">
 
                             <h2>📝 Create Assignment</h2>
@@ -1320,7 +1930,129 @@ function App() {
             </main>
         );
     }
+// ========================================
+// STUDENT: VIEW ASSIGNMENT
+// ========================================
 
+if (user && user.role === "student" && selectedStudentAssignment) {
+    const assignment = selectedStudentAssignment;
+
+    return (
+        <main className="dashboard-container">
+            <header className="dashboard-header">
+                <div>
+                    <h1>📖 {assignment.title}</h1>
+                    <p>{assignment.course_name} | {assignment.grade_name}</p>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() => setSelectedStudentAssignment(null)}
+                >
+                    ← Back to Dashboard
+                </button>
+            </header>
+
+            <section className="dashboard-card">
+                <h2>Assignment Instructions</h2>
+                <p>{assignment.instructions || "No additional instructions."}</p>
+
+                <p>
+                    <strong>Due date:</strong>{" "}
+                    {assignment.due_date
+                        ? new Date(assignment.due_date).toLocaleDateString()
+                        : "No due date"}
+                </p>
+            </section>
+<section className="dashboard-card">
+    <h2>Questions</h2>
+
+    {assignment.questions.map((question, index) => (
+        <div className="dashboard-card" key={question.id}>
+
+            <h3>Question {index + 1}</h3>
+
+            <p>{question.question_text}</p>
+
+            <p>
+                <strong>Marks:</strong> {question.marks}
+            </p>
+
+            {question.question_type === "multiple_choice" && (
+                <div className="answer-options">
+
+                    {Array.isArray(question.options) &&
+                        question.options.map((option, optionIndex) => (
+                            <label
+                                key={optionIndex}
+                                className="answer-option"
+                            >
+                                <input
+                                    type="radio"
+                                    name={`question-${question.id}`}
+                                    value={option}
+                                    checked={
+                                        studentAnswers[question.id] === option
+                                    }
+                                    onChange={() => {
+                                        setStudentAnswers(previous => ({
+                                            ...previous,
+                                            [question.id]: option
+                                        }));
+                                    }}
+                                />
+
+                                {option}
+                            </label>
+                        ))}
+
+                </div>
+            )}
+
+            {question.question_type === "long_answer" && (
+                <textarea
+                    rows="7"
+                    placeholder="Write your answer here..."
+                    value={studentAnswers[question.id] || ""}
+                    onChange={(event) => {
+                        setStudentAnswers(previous => ({
+                            ...previous,
+                            [question.id]: event.target.value
+                        }));
+                    }}
+                />
+            )}
+
+        </div>
+    ))}
+
+    {submissionError && (
+        <p className="error-message">
+            {submissionError}
+        </p>
+    )}
+
+    {submissionSuccess ? (
+        <div className="success-message">
+            <h3>✅ Assignment Submitted!</h3>
+            <p>{submissionSuccess}</p>
+            <p>Your answers have been saved successfully.</p>
+        </div>
+    ) : (
+        <button
+            type="button"
+            onClick={submitStudentAssignment}
+            disabled={submissionLoading}
+        >
+            {submissionLoading
+                ? "Submitting..."
+                : "📤 Submit Assignment"}
+        </button>
+    )}
+</section>
+        </main>
+    );
+}
     // ========================================
     // STUDENT DASHBOARD
     // ========================================
@@ -1328,11 +2060,21 @@ function App() {
     if (user && token && user.role === "student") {
         return (
             <main className="dashboard">
+<header className="dashboard-header">
+    <h1>🌙⭐ Madrasah Learning</h1>
 
-                <header className="dashboard-header">
-                    <h1>🌙⭐ Madrasah Learning</h1>
-                    <button onClick={logout}>Log Out</button>
-                </header>
+    <div className="header-actions">
+        <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+        >
+            {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
+        </button>
+
+        <button onClick={logout}>Log Out</button>
+    </div>
+</header>
 
                 <section className="dashboard-welcome">
 
@@ -1386,9 +2128,67 @@ function App() {
                     </div>
 
                     <div className="dashboard-card">
-                        <h3>📝 Assignments</h3>
-                        <p>View and complete your assignments.</p>
-                    </div>
+    <h3>📝 My Assignments</h3>
+
+    {studentAssignmentsLoading ? (
+        <p>Loading your assignments...</p>
+    ) : studentAssignmentsError ? (
+        <p role="alert">
+            ❌ {studentAssignmentsError}
+        </p>
+    ) : studentAssignments.length === 0 ? (
+        <p>
+            🎉 You don't have any published assignments yet.
+        </p>
+    ) : (
+        <div className="assignment-list">
+
+            {studentAssignments.map(assignment => (
+                <div
+                    className="dashboard-card"
+                    key={assignment.id}
+                >
+                    <h4>{assignment.title}</h4>
+
+                    <p>
+                        <strong>Course:</strong>{" "}
+                        {assignment.course_name}
+                    </p>
+
+                    <p>
+                        <strong>Class:</strong>{" "}
+                        {assignment.grade_name}
+                    </p>
+
+                    <p>
+                        <strong>Due date:</strong>{" "}
+                        {assignment.due_date
+                            ? new Date(
+                                assignment.due_date
+                            ).toLocaleDateString()
+                            : "No due date"}
+                    </p>
+
+                    <p>
+                        <strong>Questions:</strong>{" "}
+                        {assignment.questions.length}
+                    </p>
+
+                    <button
+    type="button"
+onClick={() => {
+    setStudentAnswers({});
+    setSelectedStudentAssignment(assignment);
+}}
+>
+    📖 Open Assignment
+</button>
+                </div>
+            ))}
+
+        </div>
+    )}
+</div>
 
                     <div className="dashboard-card">
                         <h3>🏆 My Results</h3>
@@ -1401,9 +2201,146 @@ function App() {
         );
     }
 
+        // ========================================
+    // STUDENT: VIEW ASSIGNMENT
     // ========================================
+console.log("VIEWER CHECK:", {
+    userRole: user?.role,
+    selectedTitle: selectedStudentAssignment?.title,
+    hasSelection: Boolean(selectedStudentAssignment)
+});
+    if (user && user.role === "student" && selectedStudentAssignment) {
+        console.log("VIEWER CONDITION:", {
+    role: user?.role,
+    selected: selectedStudentAssignment?.title
+});
+        console.log("Selected assignment:", selectedStudentAssignment);
+        const assignment = selectedStudentAssignment;
+
+        return (
+            <main className="dashboard-container">
+
+                <header className="dashboard-header">
+                    <div>
+                        <h1>📖 {assignment.title}</h1>
+                        <p>{assignment.course_name} | {assignment.grade_name}</p>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => setSelectedStudentAssignment(null)}
+                    >
+                        ← Back to Dashboard
+                    </button>
+                </header>
+
+                <section className="dashboard-card">
+
+                    <h2>Assignment Instructions</h2>
+
+                    <p>
+                        {assignment.instructions || "No additional instructions."}
+                    </p>
+
+                    <p>
+                        <strong>Due date:</strong>{" "}
+                        {assignment.due_date
+                            ? new Date(assignment.due_date).toLocaleDateString()
+                            : "No due date"}
+                    </p>
+
+                    <p>
+                        <strong>Total questions:</strong>{" "}
+                        {assignment.questions.length}
+                    </p>
+
+                </section>
+
+                <section className="dashboard-grid">
+
+    {assignment.questions.map((question, index) => (
+
+        <div
+            className="dashboard-card"
+            key={question.id}
+        >
+
+            <h3>Question {index + 1}</h3>
+
+            <p>{question.question_text}</p>
+
+            <p>
+                <strong>Marks:</strong> {question.marks}
+            </p>
+
+            {/* MULTIPLE CHOICE */}
+
+            {question.question_type === "multiple_choice" && (
+                <div className="answer-options">
+
+                    {Array.isArray(question.options) &&
+                        question.options.map((option, optionIndex) => (
+
+                            <label
+                                key={optionIndex}
+                                className="answer-option"
+                            >
+<span>RADIO TEST</span>
+
+                                <input
+                                    type="radio"
+                                    name={`question-${question.id}`}
+                                    value={option}
+                                    checked={
+                                        studentAnswers[question.id] === option
+                                    }
+                                    onChange={() => {
+                                        setStudentAnswers(previous => ({
+                                            ...previous,
+                                            [question.id]: option
+                                        }));
+                                    }}
+                                />
+
+                                {option}
+
+                            </label>
+
+                        ))}
+
+                </div>
+            )}
+
+            {/* LONG ANSWER */}
+
+            {question.question_type === "long_answer" && (
+
+                <textarea
+                    rows="7"
+                    placeholder="Write your answer here..."
+                    value={studentAnswers[question.id] || ""}
+                    onChange={(event) => {
+                        setStudentAnswers(previous => ({
+                            ...previous,
+                            [question.id]: event.target.value
+                        }));
+                    }}
+                />
+
+            )}
+
+        </div>
+
+    ))}
+
+</section>
+
+            </main>
+        );
+    }// ========================================
     // LOGIN AND REGISTRATION
     // ========================================
+
 
     return (
         <main className="register-container">

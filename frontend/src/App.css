@@ -1,235 +1,586 @@
-/* ========================================
-   MADRASAH LEARNING
-   Warm Ivory • Charcoal • Champagne Gold
-   ======================================== */
+/* ==========================================
+   🌙⭐ MADRASAH LEARNING
+   EMERALD ACADEMY DESIGN
+   Emerald • Warm Ivory • Gold
+========================================== */
 
-/* GLOBAL */
+/* ==========================================
+   1. GLOBAL SETTINGS
+========================================== */
+
 * {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 
 :root {
-  --ivory: #f8f6f0;
-  --white: #ffffff;
-  --charcoal: #30343a;
-  --charcoal-light: #42474f;
-  --sage: #879985;
-  --sage-dark: #687d68;
-  --gold: #c6a96b;
-  --gold-light: #eee3ca;
-  --text: #343a40;
-  --muted: #747b82;
-  --border: #e7e3da;
-  --success: #55785c;
-  --error: #b34d4d;
+    font-family: Arial, Helvetica, sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+}
+
+:root[data-theme="light"] {
+    --background: #f6f3e9;
+    --surface: #fffdf7;
+    --surface-secondary: #f0eee3;
+
+    --primary: #124c35;
+    --primary-light: #1c6849;
+    --primary-dark: #0b3525;
+
+    --gold: #c6a04a;
+    --gold-light: #f2e7c9;
+
+    --text: #20352a;
+    --muted: #647469;
+
+    --border: #e2ddce;
+
+    --success: #277447;
+    --error: #b43e3e;
+
+    --shadow: 0 5px 20px rgba(18, 76, 53, 0.08);
+}
+
+:root[data-theme="dark"] {
+    --background: #101e18;
+    --surface: #1a2d23;
+    --surface-secondary: #23392c;
+
+    --primary: #a4d5b3;
+    --primary-light: #c0e6ca;
+    --primary-dark: #0d3826;
+
+    --gold: #e1bd68;
+    --gold-light: #594a2b;
+
+    --text: #f1f4ed;
+    --muted: #b7c6ba;
+
+    --border: #385343;
+
+    --success: #8bd6a3;
+    --error: #ff9292;
+
+    --shadow: 0 5px 20px rgba(0, 0, 0, 0.25);
 }
 
 body {
-  margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
-  background: var(--ivory);
-  color: var(--text);
-  line-height: 1.6;
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: var(--background);
+    color: var(--text);
+    line-height: 1.6;
+    transition: background 0.25s ease, color 0.25s ease;
 }
 
 button,
 input,
 select,
 textarea {
-  font: inherit;
+    font: inherit;
 }
 
 button {
-  cursor: pointer;
-  transition: background 0.2s ease, transform 0.2s ease;
+    cursor: pointer;
+    transition: all 0.2s ease;
 }
 
-/* REGISTRATION AND LOGIN */
-.register-container {
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 24px;
-  background: var(--ivory);
-}
-
-.register-card {
-  background: var(--white);
-  width: 100%;
-  max-width: 440px;
-  padding: 38px;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 35px rgba(48, 52, 58, 0.07);
-}
-
-.register-card h1 {
-  color: var(--charcoal);
-  font-size: 28px;
-  line-height: 1.3;
-  text-align: center;
-  margin: 0 0 10px;
-  overflow-wrap: break-word;
-}
-
-.register-card p {
-  text-align: center;
-  color: var(--muted);
-  margin-bottom: 28px;
-}
-
-.register-card form {
-  display: flex;
-  flex-direction: column;
-}
-
-.register-card label {
-  margin-bottom: 7px;
-  font-weight: 600;
-  color: var(--charcoal);
-}
-
-.register-card input,
-.register-card select {
-  width: 100%;
-  padding: 13px;
-  margin-bottom: 18px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--text);
-  font-size: 15px;
-}
-
-.register-card input:focus,
-.register-card select:focus {
-  outline: 2px solid var(--gold);
-  border-color: var(--gold);
-}
-
-.register-card button {
-  padding: 13px;
-  background: var(--sage);
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.register-card button:hover {
-  background: var(--sage-dark);
-}
-
-/* ROLE SELECTION */
-.role-selection {
-  display: flex;
-  gap: 12px;
-  margin: 20px 0;
-}
-
-.role-selection button {
-  flex: 1;
-  background: #f4f2ed;
-  color: var(--charcoal);
-  border: 2px solid transparent;
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.role-selection button.active-role {
-  background: var(--gold-light);
-  border-color: var(--gold);
-  color: var(--charcoal);
-  font-weight: bold;
-}
-
-/* GENERAL BUTTONS */
 button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
-/* DASHBOARD CARDS */
-.card,
-.dashboard-card {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 4px 15px rgba(48, 52, 58, 0.04);
-}
+/* ==========================================
+   2. HEADINGS AND TEXT
+========================================== */
 
 h1,
 h2,
 h3,
 h4 {
-  color: var(--charcoal);
+    color: var(--text);
+    line-height: 1.3;
 }
 
-/* GENERAL INPUTS AND DROPDOWNS */
+h1 {
+    font-size: 28px;
+}
+
+h2 {
+    font-size: 23px;
+}
+
+h3 {
+    font-size: 19px;
+}
+
+p {
+    color: var(--text);
+}
+
+small {
+    color: var(--muted);
+}
+
+/* ==========================================
+   3. DASHBOARD HEADER
+========================================== */
+
+.dashboard-header {
+    background: var(--primary-dark);
+    color: #ffffff;
+    padding: 22px 35px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+
+    border-bottom: 4px solid var(--gold);
+}
+
+.dashboard-header h1 {
+    color: #ffffff;
+    margin: 0;
+}
+
+.dashboard-header p {
+    color: #f1e8d0;
+    margin: 5px 0;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* ==========================================
+   4. DASHBOARD LAYOUT
+========================================== */
+
+.dashboard {
+    min-height: 100vh;
+    background: var(--background);
+}
+
+.dashboard-content {
+    max-width: 1400px;
+    margin: auto;
+    padding: 30px;
+}
+
+.dashboard-welcome {
+    margin: 25px;
+    padding: 30px;
+
+    background: var(--primary);
+    color: #ffffff;
+
+    border-radius: 16px;
+    border-left: 6px solid var(--gold);
+
+    box-shadow: var(--shadow);
+}
+
+.dashboard-welcome h2 {
+    color: #ffffff;
+    margin-top: 0;
+}
+
+.dashboard-welcome p {
+    color: #edf5ed;
+}
+
+/* ==========================================
+   5. DASHBOARD GRID
+========================================== */
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+
+    padding: 25px;
+}
+
+/* ==========================================
+   6. DASHBOARD CARDS
+========================================== */
+
+.card,
+.dashboard-card {
+    background: var(--surface);
+
+    border: 1px solid var(--border);
+    border-radius: 14px;
+
+    padding: 25px;
+
+    box-shadow: var(--shadow);
+
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 9px 25px rgba(18, 76, 53, 0.12);
+}
+
+.dashboard-card h3 {
+    color: var(--primary);
+    margin-top: 0;
+}
+
+.dashboard-card h4 {
+    color: var(--text);
+}
+
+/* ==========================================
+   7. GENERAL BUTTONS
+========================================== */
+
+button {
+    background: var(--primary);
+    color: #ffffff;
+
+    border: none;
+    border-radius: 9px;
+
+    padding: 11px 18px;
+
+    font-weight: 600;
+}
+
+button:hover:not(:disabled) {
+    background: var(--primary-light);
+    transform: translateY(-1px);
+}
+
+.theme-toggle {
+    background: var(--gold);
+    color: #263321;
+    border: 1px solid var(--gold);
+}
+
+.theme-toggle:hover {
+    background: #e1bd68;
+    color: #263321;
+}
+
+.header-actions button {
+    white-space: nowrap;
+}
+
+/* ==========================================
+   8. LOGIN AND REGISTRATION
+========================================== */
+
+.register-container {
+    min-height: 100vh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 24px;
+
+    background: var(--background);
+}
+
+.register-card {
+    width: 100%;
+    max-width: 460px;
+
+    padding: 38px;
+
+    background: var(--surface);
+
+    border: 1px solid var(--border);
+    border-top: 5px solid var(--gold);
+
+    border-radius: 17px;
+
+    box-shadow: var(--shadow);
+}
+
+.register-card h1 {
+    color: var(--primary);
+    text-align: center;
+
+    font-size: 30px;
+    margin: 0 0 15px;
+}
+
+.register-card p {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 25px;
+}
+
+.register-card form {
+    display: flex;
+    flex-direction: column;
+}
+
+.register-card label {
+    margin-bottom: 7px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.register-card input,
+.register-card select {
+    width: 100%;
+    padding: 13px;
+
+    margin-bottom: 18px;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    background: var(--surface-secondary);
+    color: var(--text);
+}
+
+.register-card button {
+    padding: 13px;
+}
+
+/* ==========================================
+   9. ROLE SELECTION
+========================================== */
+
+.role-selection {
+    display: flex;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.role-selection button {
+    flex: 1;
+
+    background: var(--surface-secondary);
+    color: var(--text);
+
+    border: 2px solid var(--border);
+    border-radius: 9px;
+
+    padding: 12px;
+}
+
+.role-selection button.active-role {
+    background: var(--gold-light);
+    border-color: var(--gold);
+    color: var(--text);
+}
+
+/* ==========================================
+   10. INPUTS AND FORMS
+========================================== */
+
 input,
 select,
 textarea {
-  color: var(--text);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px;
+    max-width: 100%;
 }
 
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid var(--gold);
-  border-color: var(--gold);
+    outline: 2px solid var(--gold);
+    border-color: var(--gold);
 }
 
-/* LINKS */
+input::placeholder,
+textarea::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+}
+
+label {
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* ==========================================
+   11. LINKS
+========================================== */
+
 a {
-  color: var(--sage-dark);
-  text-decoration: none;
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
 }
 
 a:hover {
-  text-decoration: underline;
+    text-decoration: underline;
 }
 
-/* NOTICES */
+/* ==========================================
+   12. NOTICES
+========================================== */
+
 .success-message {
-  color: var(--success);
-  background: #edf3ed;
-  padding: 12px;
-  border-radius: 8px;
+    color: var(--success);
+    background: var(--surface-secondary);
+
+    padding: 12px;
+    border-radius: 8px;
+    border-left: 4px solid var(--success);
 }
 
 .error-message {
-  color: var(--error);
-  background: #f9eeee;
-  padding: 12px;
-  border-radius: 8px;
+    color: var(--error);
+    background: var(--surface-secondary);
+
+    padding: 12px;
+    border-radius: 8px;
+    border-left: 4px solid var(--error);
 }
 
-/* MOON AND STAR BRANDING */
+/* ==========================================
+   13. BRANDING
+========================================== */
+
 .app-icon {
-  color: var(--gold);
-  font-size: 36px;
+    color: var(--gold);
+    font-size: 36px;
 }
 
-/* RESPONSIVE DESIGN */
+/* ==========================================
+   14. TABLES
+========================================== */
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--text);
+    background: var(--surface);
+}
+
+th,
+td {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+}
+
+th {
+    background: var(--surface-secondary);
+    color: var(--primary);
+}
+
+/* ==========================================
+   15. RESPONSIVE DESIGN
+========================================== */
+
+@media (max-width: 800px) {
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-content {
+        padding: 15px;
+    }
+
+    .dashboard-welcome {
+        margin: 15px;
+        padding: 22px;
+    }
+
+    .dashboard-header {
+        padding: 20px;
+    }
+}
+
 @media (max-width: 600px) {
-  .register-card {
-    padding: 25px;
-  }
+    .register-card {
+        padding: 25px;
+    }
 
-  .register-card h1 {
-    font-size: 24px;
-  }
+    .register-card h1 {
+        font-size: 24px;
+    }
 
-  
-  .role-selection {
+    .role-selection {
+        flex-direction: column;
+    }
+
+    .card,
+    .dashboard-card {
+        padding: 18px;
+    }
+
+    .dashboard-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .header-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+}
+
+/* ==========================================
+   16. ACCESSIBILITY
+========================================== */
+
+button:focus-visible,
+a:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 3px;
+}
+/* ==========================================
+   STUDENT ASSIGNMENT ANSWER FORM
+========================================== */
+
+.answer-options {
+    display: flex;
     flex-direction: column;
-  }
+    gap: 12px;
+    margin-top: 18px;
+}
 
-  .card,
-  .dashboard-card {
-    padding: 18px;
-  }
+.answer-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.answer-option:hover {
+    border-color: var(--gold);
+}
+
+.answer-option input[type="radio"] {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--primary);
+    flex-shrink: 0;
+}
+
+.dashboard-card textarea {
+    display: block;
+    width: 100%;
+    min-height: 150px;
+    margin-top: 15px;
+    box-sizing: border-box;
+    resize: vertical;
+    font-family: inherit;
+    line-height: 1.6;
 }

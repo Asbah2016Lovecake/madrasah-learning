@@ -1,0 +1,118 @@
+// ========================================
+// ADMIN: UPLOAD OFFICIAL LEARNING DOCUMENT
+// ========================================
+
+app.post(
+    "/api/admin/learning-documents",
+    authenticateToken,
+    requireAdmin,
+    handlePdfUpload,
+    async (req, res) => {
+
+        let uploadedPath = null;
+
+        try {
+            const { title, description, grade_course_id } = req.body;
+
+            // Validate required information
+            if (!title || !title.trim() || !grade_course_id) {
+                return res.status(400).json({
+                    message: "Title and class/course are required."
+                });
+            }
+
+            if (!req.file) {
+                return res.status(400).json({
+                    message: "Please select a PDF document."
+                });
+            }
+
+            const gradeCourseId = Number(grade_course_id);
+
+            if (!Number.isSafeInteger(gradeCourseId) || gradeCourseId <= 0) {
+                return res.status(400).json({
+                    message: "Invalid class/course selection."
+                });
+            }
+
+            // Verify the actual PDF file signature
+            const pdfSignature = req.file.buffer
+                .subarray(0, 5)
+                .toString();
+
+            if (pdfSignature !== "%PDF-") {
+                return res.status(400).json({
+                    message: "The selected file is not a valid PDF."
+                });
+            }
+
+            // Confirm that the selected class/course exists
+            const gradeCourse = await pool.query(
+                `SELECT id
+                 FROM grade_courses
+                 WHERE id = $1`,
+                [gradeCourseId]
+            );
+
+            if (gradeCourse.rows.length === 0) {
+                return res.status(400).json({
+                    message: "Selected class/course does not exist."
+                });
+            }
+
+            // Generate a unique storage path
+            uploadedPath = `official/${randomUUID()}.pdf`;
+
+            // Upload PDF to private Supabase storage
+            const { error: storageError } = await supabase
+                .storage
+                .from("official-learning-library")
+                .upload(uploadedPath, req.file.buffer, {
+                    contentType: "application/pdf",
+                    upsert: false
+                });
+
+            if (storageError) {
+                throw storageError;
+            }
+
+            // Save document information in Neon
+            const result = await pool.query(
+                `INSERT INTO learning_documents
+                    (title, description, grade_course_id, document_url)
+                 VALUES ($1, $2, $3, $4)
+                 RETURNING id, title, description, grade_course_id, created_at`,
+                [
+                    title.trim(),
+                    description?.trim() || null,
+                    gradeCourseId,
+                    uploadedPath
+                ]
+            );
+
+            return res.status(201).json({
+                message: "Official learning document uploaded successfully!",
+                document: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Learning document upload error:", error);
+
+            // Remove uploaded file if database saving failed
+            if (uploadedPath) {
+                const { error: cleanupError } = await supabase
+                    .storage
+                    .from("official-learning-library")
+                    .remove([uploadedPath]);
+
+                if (cleanupError) {
+                    console.error("Storage cleanup failed:", cleanupError);
+                }
+            }
+
+            return res.status(500).json({
+                message: "Could not upload the learning document."
+            });
+        }
+    }
+);
