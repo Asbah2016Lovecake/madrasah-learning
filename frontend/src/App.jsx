@@ -9,6 +9,15 @@ function App() {
 const [documentUploadLoading, setDocumentUploadLoading] = useState(false);
 const [documentUploadMessage, setDocumentUploadMessage] = useState("");
 const [documentUploadError, setDocumentUploadError] = useState("");
+const [learningDocuments, setLearningDocuments] = useState([]);
+const [learningDocumentsLoading, setLearningDocumentsLoading] = useState(false);
+const [learningDocumentsError, setLearningDocumentsError] = useState("");
+// STUDENT AND TEACHER LEARNING LIBRARY
+
+const [libraryDocuments, setLibraryDocuments] = useState([]);
+const [libraryLoading, setLibraryLoading] = useState(false);
+const [libraryError, setLibraryError] = useState("");
+const [openingDocumentId, setOpeningDocumentId] = useState(null);
 const [theme, setTheme] = useState(() => {
     return localStorage.getItem("madrasah-theme") || "light";
 });
@@ -151,6 +160,10 @@ const [studentEnrolmentError, setStudentEnrolmentError] = useState("");
 const [teacherAssignments, setTeacherAssignments] = useState([]);
 const [teacherAssignmentsLoading, setTeacherAssignmentsLoading] = useState(false);
 const [teacherAssignmentsError, setTeacherAssignmentsError] = useState("");
+// Teacher submissions
+const [teacherSubmissions, setTeacherSubmissions] = useState([]);
+const [teacherSubmissionsLoading, setTeacherSubmissionsLoading] = useState(false);
+const [teacherSubmissionsError, setTeacherSubmissionsError] = useState("");
     // ========================================
     // TEACHER: ADD QUESTION
     // ========================================
@@ -330,7 +343,70 @@ async function loadTeacherAssignments() {
         setTeacherAssignmentsLoading(false);
     }
 }
+async function deleteTeacherAssignment(assignmentId, assignmentTitle) {
+    const confirmed = window.confirm(
+        `Are you sure you want to delete "${assignmentTitle}"?\n\nThis cannot be undone. Assignments with student submissions are protected.`
+    );
 
+    if (!confirmed) return;
+
+    try {
+        const response = await fetch(
+            `http://localhost:3000/api/teacher/assignments/${assignmentId}`,
+            {
+                method: "DELETE",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not delete assignment."
+            );
+        }
+
+        alert(data.message);
+
+        await loadTeacherAssignments();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+async function loadTeacherSubmissions() {
+    setTeacherSubmissionsLoading(true);
+    setTeacherSubmissionsError("");
+
+    try {
+        const response = await fetch(
+            "http://localhost:3000/api/teacher/submissions",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load submissions."
+            );
+        }
+
+        setTeacherSubmissions(data.submissions || []);
+
+    } catch (error) {
+        setTeacherSubmissionsError(error.message);
+    } finally {
+        setTeacherSubmissionsLoading(false);
+    }
+}
     // ========================================
     // GENERAL FORM HANDLING
     // ========================================
@@ -470,9 +546,11 @@ console.log("Students received from backend:", data.students);
 // ADMIN: ASSIGN STUDENT GRADE
 // ========================================
 async function handleDocumentUpload(event) {
-    event.preventDefault();
+event.preventDefault();
 
-    setDocumentUploadLoading(true);
+const form = event.currentTarget;
+
+setDocumentUploadLoading(true);
     setDocumentUploadMessage("");
     setDocumentUploadError("");
 
@@ -497,8 +575,9 @@ async function handleDocumentUpload(event) {
         }
 
         setDocumentUploadMessage(data.message);
-        event.currentTarget.reset();
+form.reset();
 
+await loadAdminLearningDocuments();
     } catch (error) {
         setDocumentUploadError(error.message);
 
@@ -506,6 +585,178 @@ async function handleDocumentUpload(event) {
         setDocumentUploadLoading(false);
     }
 }
+// ========================================
+// DELETE OFFICIAL LEARNING DOCUMENT
+// ========================================
+
+async function deleteLearningDocument(documentId, documentTitle) {
+
+    const confirmed = window.confirm(
+        `Are you sure you want to delete "${documentTitle}"? This will permanently delete the PDF.`
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    setLearningDocumentsError("");
+
+    try {
+        const response = await fetch(
+            `http://localhost:3000/api/admin/learning-documents/${documentId}`,
+            {
+                method: "DELETE",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not delete document.");
+        }
+
+        await loadAdminLearningDocuments();
+
+        setDocumentUploadMessage(data.message);
+
+    } catch (error) {
+        setLearningDocumentsError(error.message);
+    }
+}
+// ========================================
+// LOAD STUDENT AND TEACHER LIBRARY
+// ========================================
+
+async function loadLearningLibrary() {
+    setLibraryLoading(true);
+    setLibraryError("");
+
+    try {
+        const response = await fetch(
+            "http://localhost:3000/api/learning-library",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load the learning library."
+            );
+        }
+
+        setLibraryDocuments(data.documents || []);
+
+    } catch (error) {
+        setLibraryError(error.message);
+
+    } finally {
+        setLibraryLoading(false);
+    }
+}
+// ========================================
+// OPEN OFFICIAL LEARNING DOCUMENT
+// ========================================
+
+async function openLearningDocument(documentId) {
+    const pdfWindow = window.open("about:blank", "_blank");
+
+    if (!pdfWindow) {
+        setLibraryError("Please allow pop-ups to open PDF documents.");
+        return;
+    }
+
+    pdfWindow.opener = null;
+    setOpeningDocumentId(documentId);
+    setLibraryError("");
+
+    try {
+        const response = await fetch(
+            `http://localhost:3000/api/learning-library/${documentId}/access`,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not open this document.");
+        }
+
+        if (!data.signedUrl) {
+            throw new Error("The server did not provide a PDF link.");
+        }
+
+        pdfWindow.location.href = data.signedUrl;
+
+    } catch (error) {
+        pdfWindow.close();
+        setLibraryError(error.message);
+
+    } finally {
+        setOpeningDocumentId(null);
+    }
+}
+// ========================================
+// LOAD ADMIN OFFICIAL LEARNING DOCUMENTS
+// ========================================
+
+async function loadAdminLearningDocuments() {
+    setLearningDocumentsLoading(true);
+    setLearningDocumentsError("");
+
+    try {
+        const response = await fetch(
+            "http://localhost:3000/api/admin/learning-documents",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load learning documents."
+            );
+        }
+
+        setLearningDocuments(data.documents || []);
+
+    } catch (error) {
+        setLearningDocumentsError(error.message);
+
+    } finally {
+        setLearningDocumentsLoading(false);
+    }
+}
+useEffect(() => {
+    if (token && user?.role === "admin") {
+        loadAdminLearningDocuments();
+    }
+}, [token, user]);
+// LOAD LIBRARY FOR STUDENTS AND TEACHERS
+
+useEffect(() => {
+    if (
+        token &&
+        (user?.role === "student" || user?.role === "teacher")
+    ) {
+        loadLearningLibrary();
+    }
+}, [token, user]);
 async function handleStudentEnrolment(event) {
     event.preventDefault();
 
@@ -1048,6 +1299,7 @@ useEffect(() => {
     // ========================================
 
     if (user && token && user.role === "admin") {
+    
         return (
             <div className="dashboard">
 
@@ -1428,7 +1680,62 @@ useEffect(() => {
         </button>
 
     </form>
+{/* UPLOADED OFFICIAL DOCUMENTS */}
 
+<div className="uploaded-documents">
+
+    <h3>📚 Uploaded Learning Documents</h3>
+
+    {learningDocumentsLoading && (
+        <p>Loading documents...</p>
+    )}
+
+    {learningDocumentsError && (
+        <p className="error-message">
+            {learningDocumentsError}
+        </p>
+    )}
+
+    {!learningDocumentsLoading &&
+        !learningDocumentsError &&
+        learningDocuments.length === 0 && (
+            <p>No official documents uploaded yet.</p>
+        )}
+
+    {learningDocuments.map(document => (
+        <div className="dashboard-card" key={document.id}>
+
+            <h4>📄 {document.title}</h4>
+
+            <p>
+                {document.description || "No description provided."}
+            </p>
+
+            <p>
+                <strong>Class:</strong> {document.grade_name}
+            </p>
+
+            <p>
+                <strong>Course:</strong> {document.course_name}
+            </p>
+
+            <p>
+                <strong>Uploaded:</strong>{" "}
+                {new Date(document.created_at).toLocaleDateString()}
+            </p>
+<button
+    type="button"
+    className="delete-button"
+    onClick={() =>
+        deleteLearningDocument(document.id, document.title)
+    }
+>
+    🗑️ Delete Document
+</button>
+        </div>
+    ))}
+
+</div>
 </section>
             </div>
         );
@@ -1544,7 +1851,69 @@ useEffect(() => {
                             </p>
                         )}
                     </div>
+{/* OFFICIAL LEARNING LIBRARY */}
 
+<section className="dashboard-card">
+
+    <h2>📚 Official Learning Library</h2>
+
+    <p>
+        Access official Madrasah Teacher books and learning documents
+        for your assigned classes.
+    </p>
+
+    {libraryLoading && (
+        <p>Loading learning library...</p>
+    )}
+
+    {libraryError && (
+        <p className="error-message">{libraryError}</p>
+    )}
+
+    {!libraryLoading &&
+        !libraryError &&
+        libraryDocuments.length === 0 && (
+            <p>No learning documents are available for your assigned classes yet.</p>
+        )}
+
+    <div className="library-grid">
+
+        {libraryDocuments.map(document => (
+
+            <div className="dashboard-card" key={document.id}>
+
+                <h3>📖 {document.title}</h3>
+
+                <p>
+                    {document.description || "No description provided."}
+                </p>
+
+                <p>
+                    <strong>Grade:</strong> {document.grade_name}
+                </p>
+
+                <p>
+                    <strong>Course:</strong> {document.course_name}
+                </p>
+
+                <button
+                    type="button"
+                    onClick={() => openLearningDocument(document.id)}
+                    disabled={openingDocumentId === document.id}
+                >
+                    {openingDocumentId === document.id
+                        ? "Opening..."
+                        : "📖 Read Document"}
+                </button>
+
+            </div>
+
+        ))}
+
+    </div>
+
+
+</section>
                     {/* ASSIGNMENTS */}
 
                     <div className="dashboard-card">
@@ -1552,17 +1921,17 @@ useEffect(() => {
 
                         <p>Create and manage assignments.</p>
 
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setShowAssignmentForm(previous => !previous);
-                                setAssignmentMessage("");
-                            }}
-                        >
-                            {showAssignmentForm
-                                ? "Close Assignment Form"
-                                : "➕ Create Assignment"}
-                        </button>
+                       <button
+    type="button"
+    onClick={() => {
+        setShowAssignmentForm(previous => !previous);
+        setAssignmentMessage("");
+    }}
+>
+    {showAssignmentForm
+        ? "Close Assignment Form"
+        : "➕ Create Assignment"}
+</button>
                     </div>
 
                                         {/* SAVED ASSIGNMENTS */}
@@ -1619,6 +1988,18 @@ useEffect(() => {
                                         <strong>Questions:</strong>{" "}
                                         {assignment.questions?.length || 0}
                                     </p>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            deleteTeacherAssignment(
+                                                assignment.id,
+                                                assignment.title
+                                            )
+                                        }
+                                        className="delete-assignment-button"
+                                    >
+                                        🗑️ Delete Assignment
+                                    </button>
                                 </div>
                             ))
 
@@ -1632,10 +2013,112 @@ useEffect(() => {
 
                 
 
-                    <div className="dashboard-card">
-                        <h3>📥 Submissions</h3>
-                        <p>Review students' submitted work.</p>
+               {/* STUDENT SUBMISSIONS */}
+
+<div className="dashboard-card">
+    <h3>📥 Student Submissions</h3>
+
+    <p>Review assignments submitted by your students.</p>
+
+    <button
+        type="button"
+        onClick={loadTeacherSubmissions}
+        disabled={teacherSubmissionsLoading}
+    >
+        {teacherSubmissionsLoading
+            ? "Loading..."
+            : "🔄 Refresh Submissions"}
+    </button>
+
+    {teacherSubmissionsError && (
+        <p className="error-message" role="alert">
+            {teacherSubmissionsError}
+        </p>
+    )}
+
+    {teacherSubmissionsLoading ? (
+        <p>Loading student submissions...</p>
+    ) : teacherSubmissions.length === 0 ? (
+        <p>No student submissions yet.</p>
+    ) : (
+        teacherSubmissions.map(submission => (
+            <div
+                className="dashboard-card"
+                key={submission.id}
+            >
+                <h4>{submission.assignment_title}</h4>
+
+                <p>
+                    <strong>Student:</strong>{" "}
+                    {submission.student_name}
+                </p>
+
+                <p>
+                    <strong>Class:</strong>{" "}
+                    {submission.grade_name}
+                </p>
+
+                <p>
+                    <strong>Course:</strong>{" "}
+                    {submission.course_name}
+                </p>
+
+                <p>
+                    <strong>Submitted:</strong>{" "}
+                    {submission.submitted_at
+                        ? new Date(
+                            submission.submitted_at
+                        ).toLocaleString()
+                        : "Date unavailable"}
+                </p>
+
+                <p>
+                    <strong>Status:</strong>{" "}
+                    {submission.status === "graded"
+                        ? "✅ Graded"
+                        : "📝 Awaiting marking"}
+                </p>
+
+                <hr />
+
+                <h4>Student Answers</h4>
+
+                {submission.answers.map(answer => (
+                    <div key={answer.answer_id}>
+                        <p>
+                            <strong>
+                                {answer.question_text}
+                            </strong>
+                        </p>
+
+                        <p>
+                            {answer.answer_text || "No answer provided."}
+                        </p>
+
+                        <p>
+                            <strong>Marks available:</strong>{" "}
+                            {answer.question_marks}
+                        </p>
+
+                        <p>
+                            <strong>Marks awarded:</strong>{" "}
+                            {answer.marks_awarded ?? "Not marked"}
+                        </p>
+
+                        {answer.teacher_feedback && (
+                            <p>
+                                <strong>Feedback:</strong>{" "}
+                                {answer.teacher_feedback}
+                            </p>
+                        )}
+
+                        <hr />
                     </div>
+                ))}
+            </div>
+        ))
+    )}
+</div>
 
                     {/* MARKING */}
 
@@ -2122,11 +2605,67 @@ if (user && user.role === "student" && selectedStudentAssignment) {
                         )}
                     </div>
 
-                    <div className="dashboard-card">
-                        <h3>📄 Learning Documents</h3>
-                        <p>Read your study materials.</p>
-                    </div>
+                    {/* OFFICIAL LEARNING LIBRARY */}
 
+<section className="dashboard-card">
+
+    <h2>📚 Official Learning Library</h2>
+
+    <p>
+        Browse your official Madrasah Teacher books and learning documents.
+    </p>
+
+    {libraryLoading && (
+        <p>Loading your learning library...</p>
+    )}
+
+    {libraryError && (
+        <p className="error-message">{libraryError}</p>
+    )}
+
+    {!libraryLoading &&
+        !libraryError &&
+        libraryDocuments.length === 0 && (
+            <p>No learning documents are available for your grade yet.</p>
+        )}
+
+    <div className="library-grid">
+
+        {libraryDocuments.map(document => (
+
+            <div className="dashboard-card" key={document.id}>
+
+                <h3>📖 {document.title}</h3>
+
+                <p>
+                    {document.description || "No description provided."}
+                </p>
+
+                <p>
+                    <strong>Grade:</strong> {document.grade_name}
+                </p>
+
+                <p>
+                    <strong>Course:</strong> {document.course_name}
+                </p>
+
+                <button
+                    type="button"
+                    onClick={() => openLearningDocument(document.id)}
+                    disabled={openingDocumentId === document.id}
+                >
+                    {openingDocumentId === document.id
+                        ? "Opening..."
+                        : "📖 Read Document"}
+                </button>
+
+            </div>
+
+        ))}
+
+    </div>
+
+</section>
                     <div className="dashboard-card">
     <h3>📝 My Assignments</h3>
 

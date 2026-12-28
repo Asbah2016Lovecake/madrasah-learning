@@ -19,6 +19,40 @@ app.use(cors({
 }));
 
 app.use(express.json());
+// ========================================
+// OFFICIAL PDF UPLOAD CONFIGURATION
+// ========================================
+
+const pdfUpload = multer({
+    storage: multer.memoryStorage(),
+
+    limits: {
+        fileSize: 25 * 1024 * 1024,
+        files: 1
+    },
+
+    fileFilter: (req, file, callback) => {
+        if (file.mimetype !== "application/pdf") {
+            return callback(new Error("Only PDF files are allowed."));
+        }
+
+        callback(null, true);
+    }
+});
+
+function handlePdfUpload(req, res, next) {
+    pdfUpload.single("document")(req, res, (error) => {
+        if (error) {
+            return res.status(400).json({
+                message: error.code === "LIMIT_FILE_SIZE"
+                    ? "PDF must be 25 MB or smaller."
+                    : error.message
+            });
+        }
+
+        next();
+    });
+}
 
 // Verify logged-in users
 function authenticateToken(req, res, next) {
@@ -1285,7 +1319,354 @@ app.get(
         }
     }
 );
+// ========================================
+// DELETE TEACHER ASSIGNMENT
+// ========================================
 
+app.delete(
+    "/api/teacher/assignments/:id",
+    authenticateToken,
+    async (req, res) => {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({
+                message: "Teacher access required."
+            });
+        }
+
+        const assignmentId = req.params.id;
+
+        if (!/^\d+$/.test(assignmentId)) {
+            return res.status(400).json({
+                message: "Invalid assignment ID."
+            });
+        }
+
+        try {
+            // Check that this assignment belongs to the teacher
+            const assignmentResult = await pool.query(
+                `SELECT id, title
+                 FROM assignments
+                 WHERE id = $1
+                   AND teacher_id = $2`,
+                [assignmentId, req.user.id]
+            );
+
+            if (assignmentResult.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Assignment not found."
+                });
+            }
+
+            // Protect assignments that have student submissions
+            const submissionResult = await pool.query(
+                `SELECT id
+                 FROM student_submissions
+                 WHERE assignment_id = $1
+                 LIMIT 1`,
+                [assignmentId]
+            );
+
+            if (submissionResult.rows.length > 0) {
+                return res.status(409).json({
+                    message:
+                        "This assignment cannot be deleted because students have submitted work."
+                });
+            }
+
+            // Delete the assignment.
+            // Its questions are automatically deleted by CASCADE.
+            await pool.query(
+                `DELETE FROM assignments
+                 WHERE id = $1
+                   AND teacher_id = $2`,
+                [assignmentId, req.user.id]
+            );
+
+            return res.status(200).json({
+                message: "Assignment deleted successfully."
+            });
+
+        } catch (error) {
+            console.error(
+                "Delete teacher assignment error:",
+                error
+            );
+
+            return res.status(500).json({
+                message: "Could not delete assignment."
+            });
+        }
+    }
+);
+// ========================================
+// TEACHER: VIEW STUDENT SUBMISSIONS
+// ========================================
+
+app.get(
+    "/api/teacher/submissions",
+    authenticateToken,
+    async (req, res) => {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({
+                message: "Teacher access required."
+            });
+        }
+
+        try {
+            const result = await pool.query(
+                `SELECT
+                    ss.id AS submission_id,
+                    ss.assignment_id,
+                    ss.student_id,
+                    ss.submitted_at,
+                    ss.status,
+
+                    a.title AS assignment_title,
+
+                    u.full_name AS student_name,
+
+                    g.grade_name,
+                    c.course_name,
+
+                    sa.id AS answer_id,
+                    sa.question_id,
+                    sa.answer_text,
+                    sa.marks_awarded,
+                    sa.teacher_feedback,
+                    sa.graded_at,
+
+                    aq.question_text,
+                    aq.question_type,
+                    aq.marks AS question_marks,
+                    aq.question_order
+
+                 FROM student_submissions ss
+
+                 JOIN assignments a
+                    ON ss.assignment_id = a.id
+
+                 JOIN users u
+                    ON ss.student_id = u.id
+
+                 JOIN grade_courses gc
+                    ON a.grade_course_id = gc.id
+
+                 JOIN grades g
+                    ON gc.grade_id = g.id
+
+                 JOIN courses c
+                    ON gc.course_id = c.id
+
+                 LEFT JOIN student_answers sa
+                    ON sa.submission_id = ss.id
+
+                 LEFT JOIN assignment_questions aq
+                    ON sa.question_id = aq.id
+
+                 WHERE a.teacher_id = $1
+                   AND ss.status IN ('submitted', 'graded')
+
+                 ORDER BY
+                    ss.submitted_at DESC NULLS LAST,
+                    aq.question_order ASC`,
+                [req.user.id]
+            );
+
+            // Group answers under their submissions.
+            const submissionMap = new Map();
+
+            for (const row of result.rows) {
+                const submissionId = String(row.submission_id);
+
+                if (!submissionMap.has(submissionId)) {
+                    submissionMap.set(submissionId, {
+                        id: row.submission_id,
+                        assignment_id: row.assignment_id,
+                        student_id: row.student_id,
+                        student_name: row.student_name,
+                        assignment_title: row.assignment_title,
+                        grade_name: row.grade_name,
+                        course_name: row.course_name,
+                        submitted_at: row.submitted_at,
+                        status: row.status,
+                        answers: []
+                    });
+                }
+
+                if (row.answer_id !== null) {
+                    submissionMap.get(submissionId).answers.push({
+                        answer_id: row.answer_id,
+                        question_id: row.question_id,
+                        question_text: row.question_text,
+                        question_type: row.question_type,
+                        question_marks: row.question_marks,
+                        answer_text: row.answer_text,
+                        marks_awarded: row.marks_awarded,
+                        teacher_feedback: row.teacher_feedback,
+                        graded_at: row.graded_at
+                    });
+                }
+            }
+
+            return res.json({
+                submissions: Array.from(submissionMap.values())
+            });
+
+        } catch (error) {
+            console.error("Teacher submissions error:", error);
+
+            return res.status(500).json({
+                message: "Could not retrieve student submissions."
+            });
+        }
+    }
+);
+// ========================================
+// SAVE MARKS AND TEACHER FEEDBACK
+// ========================================
+
+app.patch(
+    "/api/teacher/submissions/:submissionId/answers/:answerId",
+    authenticateToken,
+    async (req, res) => {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({
+                message: "Teacher access required."
+            });
+        }
+
+        const { submissionId, answerId } = req.params;
+        const { marksAwarded, teacherFeedback } = req.body;
+
+        if (
+            !/^\d+$/.test(submissionId) ||
+            !/^\d+$/.test(answerId)
+        ) {
+            return res.status(400).json({
+                message: "Invalid submission or answer ID."
+            });
+        }
+
+        if (
+            !Number.isInteger(marksAwarded) ||
+            marksAwarded < 0
+        ) {
+            return res.status(400).json({
+                message: "Please enter a valid mark."
+            });
+        }
+
+        if (
+            teacherFeedback !== undefined &&
+            (
+                typeof teacherFeedback !== "string" ||
+                teacherFeedback.length > 5000
+            )
+        ) {
+            return res.status(400).json({
+                message: "Feedback must be text of 5000 characters or fewer."
+            });
+        }
+
+        const client = await pool.connect();
+
+        try {
+            await client.query("BEGIN");
+
+            // Confirm ownership and lock the submission and answer
+            const checkResult = await client.query(
+                `SELECT
+                    ss.id,
+                    ss.status,
+                    ss.results_released_at,
+                    aq.marks AS question_marks
+
+                 FROM student_submissions ss
+
+                 JOIN assignments a
+                    ON ss.assignment_id = a.id
+
+                 JOIN student_answers sa
+                    ON sa.submission_id = ss.id
+
+                 JOIN assignment_questions aq
+                    ON aq.id = sa.question_id
+                   AND aq.assignment_id = a.id
+
+                 WHERE ss.id = $1
+                   AND sa.id = $2
+                   AND a.teacher_id = $3
+
+                 FOR UPDATE OF ss, sa`,
+                [submissionId, answerId, req.user.id]
+            );
+
+            if (checkResult.rows.length === 0) {
+                await client.query("ROLLBACK");
+
+                return res.status(404).json({
+                    message: "Submission answer not found."
+                });
+            }
+
+            const answer = checkResult.rows[0];
+
+            if (
+                answer.status !== "submitted" ||
+                answer.results_released_at !== null
+            ) {
+                await client.query("ROLLBACK");
+
+                return res.status(409).json({
+                    message: "This submission cannot be marked."
+                });
+            }
+
+            if (marksAwarded > answer.question_marks) {
+                await client.query("ROLLBACK");
+
+                return res.status(400).json({
+                    message: `The maximum mark for this question is ${answer.question_marks}.`
+                });
+            }
+
+            // Save the mark and feedback
+            const updateResult = await client.query(
+                `UPDATE student_answers
+                 SET
+                    marks_awarded = $1,
+                    teacher_feedback = $2,
+                    graded_at = NOW()
+                 WHERE id = $3
+                 RETURNING id, marks_awarded, teacher_feedback, graded_at`,
+                [
+                    marksAwarded,
+                    teacherFeedback || "",
+                    answerId
+                ]
+            );
+
+            await client.query("COMMIT");
+
+            return res.json({
+                message: "Marks and feedback saved successfully.",
+                answer: updateResult.rows[0]
+            });
+
+        } catch (error) {
+            await client.query("ROLLBACK");
+
+            console.error("Save marking error:", error);
+
+            return res.status(500).json({
+                message: "Could not save marks."
+            });
+
+        } finally {
+            client.release();
+        }
+    }
+);
 // ========================================
 // ADMIN: STUDENT ENROLMENT OPTIONS
 // ========================================
@@ -1408,7 +1789,451 @@ app.post(
         }
     }
 );
+// ========================================
+// ADMIN: VIEW OFFICIAL LEARNING DOCUMENTS
+// ========================================
 
+app.get(
+    "/api/admin/learning-documents",
+    authenticateToken,
+    requireAdmin,
+    async (req, res) => {
+        try {
+            const result = await pool.query(
+                `SELECT
+                    ld.id,
+                    ld.title,
+                    ld.description,
+                    ld.grade_course_id,
+                    g.grade_name,
+                    c.course_name,
+                    ld.created_at
+                 FROM learning_documents ld
+                 JOIN grade_courses gc
+                    ON ld.grade_course_id = gc.id
+                 JOIN grades g
+                    ON gc.grade_id = g.id
+                 JOIN courses c
+                    ON gc.course_id = c.id
+                 ORDER BY ld.created_at DESC`
+            );
+
+            return res.json({
+                documents: result.rows
+            });
+
+        } catch (error) {
+            console.error("Admin learning documents error:", error);
+
+            return res.status(500).json({
+                message: "Could not load official learning documents."
+            });
+        }
+    }
+);
+// ========================================
+// ADMIN: DELETE OFFICIAL LEARNING DOCUMENT
+// ========================================
+
+app.delete(
+    "/api/admin/learning-documents/:id",
+    authenticateToken,
+    requireAdmin,
+    async (req, res) => {
+        try {
+            const documentId = Number(req.params.id);
+
+            if (!Number.isSafeInteger(documentId) || documentId <= 0) {
+                return res.status(400).json({
+                    message: "Invalid document ID."
+                });
+            }
+
+            // Find the document and its private storage path.
+            const result = await pool.query(
+                `SELECT id, document_url
+                 FROM learning_documents
+                 WHERE id = $1`,
+                [documentId]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Document not found."
+                });
+            }
+
+            const document = result.rows[0];
+
+            // Delete the database record.
+            await pool.query(
+                `DELETE FROM learning_documents
+                 WHERE id = $1`,
+                [documentId]
+            );
+
+            // Remove the PDF from private Supabase storage.
+            if (
+                document.document_url &&
+                document.document_url.startsWith("official/") &&
+                document.document_url.endsWith(".pdf")
+            ) {
+                const { error: storageError } = await supabase
+                    .storage
+                    .from("official-learning-library")
+                    .remove([document.document_url]);
+
+                if (storageError) {
+                    console.error(
+                        "PDF storage cleanup failed:",
+                        storageError
+                    );
+
+                    return res.json({
+                        message: "Document record deleted, but its stored PDF could not be removed. Please notify the administrator."
+                    });
+                }
+            }
+
+            return res.json({
+                message: "Official learning document deleted successfully!"
+            });
+
+        } catch (error) {
+            console.error("Delete learning document error:", error);
+
+            return res.status(500).json({
+                message: "Could not delete the learning document."
+            });
+        }
+    }
+);// ADMIN: VIEW OFFICIAL LEARNING DOCUMENTS
+// ========================================
+// VIEW OFFICIAL LEARNING LIBRARY
+// ========================================
+
+app.get(
+    "/api/learning-library",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            let result;
+
+            if (req.user.role === "admin") {
+
+                result = await pool.query(`
+                    SELECT
+                        ld.id,
+                        ld.title,
+                        ld.description,
+                        g.grade_name,
+                        c.course_name,
+                        ld.created_at
+                    FROM learning_documents ld
+                    JOIN grade_courses gc
+                        ON ld.grade_course_id = gc.id
+                    JOIN grades g
+                        ON gc.grade_id = g.id
+                    JOIN courses c
+                        ON gc.course_id = c.id
+                    ORDER BY g.id, c.course_name
+                `);
+
+            } else if (req.user.role === "student") {
+
+                result = await pool.query(
+                    `SELECT
+                        ld.id,
+                        ld.title,
+                        ld.description,
+                        g.grade_name,
+                        c.course_name,
+                        ld.created_at
+                     FROM learning_documents ld
+                     JOIN grade_courses gc
+                        ON ld.grade_course_id = gc.id
+                     JOIN grades g
+                        ON gc.grade_id = g.id
+                     JOIN courses c
+                        ON gc.course_id = c.id
+                     JOIN student_enrollments se
+                        ON se.grade_id = gc.grade_id
+                     WHERE se.student_id = $1
+                     ORDER BY c.course_name`,
+                    [req.user.id]
+                );
+
+            } else if (req.user.role === "teacher") {
+
+                result = await pool.query(
+                    `SELECT
+                        ld.id,
+                        ld.title,
+                        ld.description,
+                        g.grade_name,
+                        c.course_name,
+                        ld.created_at
+                     FROM learning_documents ld
+                     JOIN grade_courses gc
+                        ON ld.grade_course_id = gc.id
+                     JOIN grades g
+                        ON gc.grade_id = g.id
+                     JOIN courses c
+                        ON gc.course_id = c.id
+                     JOIN teacher_class_assignments tca
+                        ON tca.grade_course_id = gc.id
+                     WHERE tca.teacher_id = $1
+                     ORDER BY g.id, c.course_name`,
+                    [req.user.id]
+                );
+
+            } else {
+                return res.status(403).json({
+                    message: "You do not have permission to view the learning library."
+                });
+            }
+
+            return res.json({
+                documents: result.rows
+            });
+
+        } catch (error) {
+            console.error("Learning library error:", error);
+
+            return res.status(500).json({
+                message: "Could not load the learning library."
+            });
+        }
+    }
+);
+// ========================================
+// VIEW AN OFFICIAL LEARNING DOCUMENT
+// ========================================
+
+app.get(
+    "/api/learning-library/:id/access",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            const documentId = Number(req.params.id);
+
+            if (!Number.isSafeInteger(documentId) || documentId <= 0) {
+                return res.status(400).json({
+                    message: "Invalid document ID."
+                });
+            }
+
+            // Find the document.
+            const documentResult = await pool.query(
+                `SELECT id, document_url, grade_course_id
+                 FROM learning_documents
+                 WHERE id = $1`,
+                [documentId]
+            );
+
+            if (documentResult.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Document not found."
+                });
+            }
+
+            const document = documentResult.rows[0];
+
+            // Check whether this user is allowed to access it.
+            if (req.user.role === "student") {
+
+                const accessCheck = await pool.query(
+                    `SELECT 1
+                     FROM student_enrollments se
+                     JOIN grade_courses gc
+                        ON gc.grade_id = se.grade_id
+                     WHERE se.student_id = $1
+                       AND gc.id = $2`,
+                    [req.user.id, document.grade_course_id]
+                );
+
+                if (accessCheck.rows.length === 0) {
+                    return res.status(403).json({
+                        message: "You cannot access this document."
+                    });
+                }
+
+            } else if (req.user.role === "teacher") {
+
+                const accessCheck = await pool.query(
+                    `SELECT 1
+                     FROM teacher_class_assignments
+                     WHERE teacher_id = $1
+                       AND grade_course_id = $2`,
+                    [req.user.id, document.grade_course_id]
+                );
+
+                if (accessCheck.rows.length === 0) {
+                    return res.status(403).json({
+                        message: "You cannot access this document."
+                    });
+                }
+
+            } else if (req.user.role !== "admin") {
+
+                return res.status(403).json({
+                    message: "You do not have permission to access this document."
+                });
+            }
+
+            // Check that the storage path belongs to our official library.
+            if (
+                !document.document_url ||
+                !document.document_url.startsWith("official/") ||
+                !document.document_url.endsWith(".pdf")
+            ) {
+                return res.status(500).json({
+                    message: "Invalid document storage path."
+                });
+            }
+
+            // Generate a temporary signed URL valid for 5 minutes.
+            const { data, error } = await supabase
+                .storage
+                .from("official-learning-library")
+                .createSignedUrl(document.document_url, 300);
+
+            if (error) {
+                throw error;
+            }
+
+            return res.json({
+                signedUrl: data.signedUrl
+            });
+
+        } catch (error) {
+            console.error("Learning document access error:", error);
+
+            return res.status(500).json({
+                message: "Could not open this learning document."
+            });
+        }
+    }
+);
+// ========================================
+// ADMIN: UPLOAD OFFICIAL LEARNING DOCUMENT
+// ========================================
+
+
+app.post(
+    "/api/admin/learning-documents",
+    authenticateToken,
+    requireAdmin,
+    handlePdfUpload,
+    async (req, res) => {
+
+        let uploadedPath = null;
+
+        try {
+            const { title, description, grade_course_id } = req.body;
+
+            // Validate required information
+            if (!title || !title.trim() || !grade_course_id) {
+                return res.status(400).json({
+                    message: "Title and class/course are required."
+                });
+            }
+
+            if (!req.file) {
+                return res.status(400).json({
+                    message: "Please select a PDF document."
+                });
+            }
+
+            const gradeCourseId = Number(grade_course_id);
+
+            if (!Number.isSafeInteger(gradeCourseId) || gradeCourseId <= 0) {
+                return res.status(400).json({
+                    message: "Invalid class/course selection."
+                });
+            }
+
+            // Verify the actual PDF file signature
+            const pdfSignature = req.file.buffer
+                .subarray(0, 5)
+                .toString();
+
+            if (pdfSignature !== "%PDF-") {
+                return res.status(400).json({
+                    message: "The selected file is not a valid PDF."
+                });
+            }
+
+            // Confirm that the selected class/course exists
+            const gradeCourse = await pool.query(
+                `SELECT id
+                 FROM grade_courses
+                 WHERE id = $1`,
+                [gradeCourseId]
+            );
+
+            if (gradeCourse.rows.length === 0) {
+                return res.status(400).json({
+                    message: "Selected class/course does not exist."
+                });
+            }
+
+            // Generate a unique storage path
+            uploadedPath = `official/${randomUUID()}.pdf`;
+
+            // Upload PDF to private Supabase storage
+            const { error: storageError } = await supabase
+                .storage
+                .from("official-learning-library")
+                .upload(uploadedPath, req.file.buffer, {
+                    contentType: "application/pdf",
+                    upsert: false
+                });
+
+            if (storageError) {
+                throw storageError;
+            }
+
+            // Save document information in Neon
+            const result = await pool.query(
+                `INSERT INTO learning_documents
+                    (title, description, grade_course_id, document_url)
+                 VALUES ($1, $2, $3, $4)
+                 RETURNING id, title, description, grade_course_id, created_at`,
+                [
+                    title.trim(),
+                    description?.trim() || null,
+                    gradeCourseId,
+                    uploadedPath
+                ]
+            );
+
+            return res.status(201).json({
+                message: "Official learning document uploaded successfully!",
+                document: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Learning document upload error:", error);
+
+            // Remove uploaded file if database saving failed
+            if (uploadedPath) {
+                const { error: cleanupError } = await supabase
+                    .storage
+                    .from("official-learning-library")
+                    .remove([uploadedPath]);
+
+                if (cleanupError) {
+                    console.error("Storage cleanup failed:", cleanupError);
+                }
+            }
+
+            return res.status(500).json({
+                message: "Could not upload the learning document."
+            });
+        }
+    }
+);
 // ========================================
 // START SERVER
 // ========================================
