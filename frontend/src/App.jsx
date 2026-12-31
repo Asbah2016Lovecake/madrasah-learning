@@ -1,6 +1,27 @@
 import { useState, useEffect } from "react";
 import "./App.css";
+import avatar01 from "./avatars/avatar-01.png";
+import avatar02 from "./avatars/avatar-02.png";
+import avatar03 from "./avatars/avatar-03.png";
+import avatar04 from "./avatars/avatar-04.png";
+import avatar05 from "./avatars/avatar-05.png";
+import avatar06 from "./avatars/avatar-06.png";
+import avatar07 from "./avatars/avatar-07.png";
+import avatar08 from "./avatars/avatar-08.png";
+// ========================================
+// ILLUSTRATED STUDENT AVATARS
+// ========================================
 
+const illustratedAvatars = [
+    { id: "avatar-01", image: avatar01 },
+    { id: "avatar-02", image: avatar02 },
+    { id: "avatar-03", image: avatar03 },
+    { id: "avatar-04", image: avatar04 },
+    { id: "avatar-05", image: avatar05 },
+    { id: "avatar-06", image: avatar06 },
+    { id: "avatar-07", image: avatar07 },
+    { id: "avatar-08", image: avatar08 }
+];
 function App() {
     const [mode, setMode] = useState("login");
     // ========================================
@@ -12,6 +33,16 @@ const [documentUploadError, setDocumentUploadError] = useState("");
 const [learningDocuments, setLearningDocuments] = useState([]);
 const [learningDocumentsLoading, setLearningDocumentsLoading] = useState(false);
 const [learningDocumentsError, setLearningDocumentsError] = useState("");
+const [selectedAvatarKey, setSelectedAvatarKey] = useState(null);
+
+// STUDENT PROFILE EDITING
+const [showEditProfile, setShowEditProfile] = useState(false);
+const [editProfileName, setEditProfileName] = useState("");
+const [profileMessage, setProfileMessage] = useState("");
+const [avatarUrl, setAvatarUrl] = useState(null);
+const [avatarMessage, setAvatarMessage] = useState("");
+const [showAvatarOptions, setShowAvatarOptions] = useState(false);
+
 // STUDENT AND TEACHER LEARNING LIBRARY
 
 const [libraryDocuments, setLibraryDocuments] = useState([]);
@@ -21,7 +52,15 @@ const [openingDocumentId, setOpeningDocumentId] = useState(null);
 const [theme, setTheme] = useState(() => {
     return localStorage.getItem("madrasah-theme") || "light";
 });
+// STUDENT RESULTS
 
+const [studentResults, setStudentResults] = useState([]);
+
+const [studentResultsLoading, setStudentResultsLoading] =
+    useState(false);
+
+const [studentResultsError, setStudentResultsError] =
+    useState("");
 useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("madrasah-theme", theme);
@@ -164,6 +203,7 @@ const [teacherAssignmentsError, setTeacherAssignmentsError] = useState("");
 const [teacherSubmissions, setTeacherSubmissions] = useState([]);
 const [teacherSubmissionsLoading, setTeacherSubmissionsLoading] = useState(false);
 const [teacherSubmissionsError, setTeacherSubmissionsError] = useState("");
+const [markingInputs, setMarkingInputs] = useState({});
     // ========================================
     // TEACHER: ADD QUESTION
     // ========================================
@@ -417,7 +457,80 @@ async function loadTeacherSubmissions() {
             [event.target.name]: event.target.value
         }));
     }
+async function saveStudentMark(submissionId, answerId) {
+    const markData = markingInputs[answerId];
 
+    if (!markData || markData.marksAwarded === "") {
+        alert("Please enter a mark first.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `http://localhost:3000/api/teacher/submissions/${submissionId}/answers/${answerId}`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    marksAwarded: Number(markData.marksAwarded),
+                    teacherFeedback: markData.teacherFeedback || ""
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not save marks.");
+        }
+
+        alert(data.message);
+
+        await loadTeacherSubmissions();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+async function releaseStudentResults(submissionId) {
+    const confirmed = window.confirm(
+        "Are you sure you want to release these results to the student?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+        const response = await fetch(
+            `http://localhost:3000/api/teacher/submissions/${submissionId}/release`,
+            {
+                method: "PATCH",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not release results."
+            );
+        }
+
+        alert(
+            `${data.message}\nTotal: ${data.total_marks} / ${data.maximum_marks}`
+        );
+
+        await loadTeacherSubmissions();
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
 // ========================================
 // LOAD STUDENT ASSIGNMENTS
 // ========================================
@@ -454,6 +567,200 @@ async function loadStudentAssignments() {
         setStudentAssignmentsLoading(false);
     }
 }
+// ========================================
+// STUDENT: LOAD RELEASED RESULTS
+// ========================================
+
+async function loadStudentResults() {
+
+    setStudentResultsLoading(true);
+    setStudentResultsError("");
+
+    try {
+
+        const response = await fetch(
+            "http://localhost:3000/api/student/results",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not load your results."
+            );
+        }
+
+        setStudentResults(data.results || []);
+
+    } catch (error) {
+
+        console.error("Student results error:", error);
+
+        setStudentResultsError(error.message);
+
+    } finally {
+
+        setStudentResultsLoading(false);
+
+    }
+}
+// UPDATE STUDENT PROFILE
+const updateStudentProfile = async () => {
+    try {
+        setProfileMessage("");
+
+        const response = await fetch(
+            "http://localhost:3000/api/student/profile",
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    fullName: editProfileName
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not update profile.");
+        }
+
+        const updatedUser = {
+            ...user,
+            ...data.user
+        };
+
+        setUser(updatedUser);
+        localStorage.setItem("user", JSON.stringify(updatedUser));
+
+        setProfileMessage("Profile updated successfully! ⭐");
+        setShowEditProfile(false);
+
+    } catch (error) {
+        setProfileMessage(error.message);
+    }
+};
+// ========================================
+// STUDENT: UPLOAD PROFILE AVATAR
+// ========================================
+
+const uploadStudentAvatar = async (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    try {
+        setAvatarMessage("Uploading picture...");
+
+        const formData = new FormData();
+        formData.append("avatar", file);
+
+        const response = await fetch(
+            "http://localhost:3000/api/student/avatar",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Upload failed.");
+        }
+
+        const updatedUser = {
+            ...user,
+            ...data.user
+        };
+
+        setUser(updatedUser);
+        localStorage.setItem("user", JSON.stringify(updatedUser));
+
+        const avatarResponse = await fetch(
+            "http://localhost:3000/api/student/avatar",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const avatarData = await avatarResponse.json();
+
+        if (!avatarResponse.ok) {
+            throw new Error(avatarData.message || "Could not load picture.");
+        }
+
+        setAvatarUrl(avatarData.avatarUrl);
+        setAvatarMessage("Profile picture updated successfully! ⭐");
+
+    } catch (error) {
+        setAvatarMessage(error.message);
+    }
+
+    event.target.value = "";
+};
+// ========================================
+// STUDENT: SELECT ILLUSTRATED AVATAR
+// ========================================
+
+const chooseIllustratedAvatar = async (avatarId) => {
+    try {
+        setAvatarMessage("Saving your avatar...");
+
+        const response = await fetch(
+            "http://localhost:3000/api/student/avatar/illustrated",
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    avatarId
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not save avatar.");
+        }
+
+        const updatedUser = {
+            ...user,
+            ...data.user
+        };
+
+        setUser(updatedUser);
+
+        localStorage.setItem(
+            "user",
+            JSON.stringify(updatedUser)
+        );
+
+        setSelectedAvatarKey(avatarId);
+        setAvatarUrl(null);
+        setAvatarMessage("Avatar updated successfully! ⭐");
+
+    } catch (error) {
+        setAvatarMessage(error.message);
+    }
+};
 // ========================================
 // STUDENT: SUBMIT ASSIGNMENT
 // ========================================
@@ -542,6 +849,50 @@ console.log("Students received from backend:", data.students);
         setStudentEnrolmentLoading(false);
     }
 }
+// ========================================
+// STUDENT: RESET PROFILE AVATAR
+// ========================================
+
+const resetStudentAvatar = async () => {
+    try {
+        setAvatarMessage("Resetting avatar...");
+
+        const response = await fetch(
+            "http://localhost:3000/api/student/avatar/reset",
+            {
+                method: "PATCH",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message);
+        }
+
+        const updatedUser = {
+            ...user,
+            ...data.user
+        };
+
+        setUser(updatedUser);
+
+        localStorage.setItem(
+            "user",
+            JSON.stringify(updatedUser)
+        );
+
+        setAvatarUrl(null);
+        setSelectedAvatarKey(null);
+        setAvatarMessage("Your default avatar has been restored! ⭐");
+
+    } catch (error) {
+        setAvatarMessage(error.message);
+    }
+};
 // ========================================
 // ADMIN: ASSIGN STUDENT GRADE
 // ========================================
@@ -1043,6 +1394,43 @@ async function handleStudentEnrolment(event) {
 
         fetchGrade();
     }, [token, user]);
+    // ========================================
+// LOAD STUDENT AVATAR
+// ========================================
+
+useEffect(() => {
+    async function fetchAvatar() {
+        if (!token || user?.role !== "student") {
+            setAvatarUrl(null);
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                "http://localhost:3000/api/student/avatar",
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message);
+            }
+
+            setAvatarUrl(data.avatarUrl || null);
+setSelectedAvatarKey(data.avatarKey || null);
+
+        } catch (error) {
+            console.error("Avatar loading error:", error.message);
+        }
+    }
+
+    fetchAvatar();
+}, [token, user?.id]);
 
     // ========================================
     // LOAD STUDENT COURSES
@@ -1294,6 +1682,17 @@ useEffect(() => {
 
     loadStudentEnrolmentOptions();
 }, [token, user]);
+// ========================================
+// LOAD STUDENT RESULTS
+// ========================================
+
+useEffect(() => {
+
+    if (user && token && user.role === "student") {
+        loadStudentResults();
+    }
+
+}, [user, token]);
     // ========================================
     // ADMINISTRATOR DASHBOARD
     // ========================================
@@ -2014,8 +2413,12 @@ useEffect(() => {
                 
 
                {/* STUDENT SUBMISSIONS */}
+{/* ========================================
+    STUDENT SUBMISSIONS
+======================================== */}
 
 <div className="dashboard-card">
+
     <h3>📥 Student Submissions</h3>
 
     <p>Review assignments submitted by your students.</p>
@@ -2025,27 +2428,52 @@ useEffect(() => {
         onClick={loadTeacherSubmissions}
         disabled={teacherSubmissionsLoading}
     >
-        {teacherSubmissionsLoading
-            ? "Loading..."
-            : "🔄 Refresh Submissions"}
+        🔄 Refresh Submissions
     </button>
-
-    {teacherSubmissionsError && (
-        <p className="error-message" role="alert">
-            {teacherSubmissionsError}
-        </p>
-    )}
 
     {teacherSubmissionsLoading ? (
         <p>Loading student submissions...</p>
+    ) : teacherSubmissionsError ? (
+        <p>{teacherSubmissionsError}</p>
     ) : teacherSubmissions.length === 0 ? (
         <p>No student submissions yet.</p>
     ) : (
+        <p>
+            You have {teacherSubmissions.length} submission(s)
+            awaiting review or already graded.
+        </p>
+    )}
+
+</div>
+
+
+{/* ========================================
+    MARKING & RESULTS
+======================================== */}
+
+<div className="dashboard-card">
+
+    <h3>📊 Marking & Results</h3>
+
+    <p>
+        Grade student work, provide feedback and release results.
+    </p>
+
+    {teacherSubmissionsLoading ? (
+        <p>Loading submissions...</p>
+    ) : teacherSubmissionsError ? (
+        <p>{teacherSubmissionsError}</p>
+    ) : teacherSubmissions.length === 0 ? (
+        <p>No submissions available for marking yet.</p>
+    ) : (
+
         teacherSubmissions.map(submission => (
+
             <div
                 className="dashboard-card"
                 key={submission.id}
             >
+
                 <h4>{submission.assignment_title}</h4>
 
                 <p>
@@ -2081,10 +2509,12 @@ useEffect(() => {
 
                 <hr />
 
-                <h4>Student Answers</h4>
+                <h4>📝 Student Answers</h4>
 
                 {submission.answers.map(answer => (
+
                     <div key={answer.answer_id}>
+
                         <p>
                             <strong>
                                 {answer.question_text}
@@ -2092,7 +2522,8 @@ useEffect(() => {
                         </p>
 
                         <p>
-                            {answer.answer_text || "No answer provided."}
+                            {answer.answer_text ||
+                                "No answer provided."}
                         </p>
 
                         <p>
@@ -2100,32 +2531,136 @@ useEffect(() => {
                             {answer.question_marks}
                         </p>
 
-                        <p>
-                            <strong>Marks awarded:</strong>{" "}
-                            {answer.marks_awarded ?? "Not marked"}
-                        </p>
+                        <div className="marking-fields">
 
-                        {answer.teacher_feedback && (
-                            <p>
-                                <strong>Feedback:</strong>{" "}
-                                {answer.teacher_feedback}
-                            </p>
-                        )}
+                            <label>
+                                <strong>Marks awarded</strong>
+                            </label>
+
+                            <input
+                                type="number"
+                                min="0"
+                                max={answer.question_marks}
+                                step="1"
+                                value={
+                                    markingInputs[answer.answer_id]?.marksAwarded
+                                    ?? answer.marks_awarded
+                                    ?? ""
+                                }
+                                disabled={
+                                    submission.status === "graded"
+                                }
+                                onChange={event =>
+                                    setMarkingInputs(previous => ({
+                                        ...previous,
+                                        [answer.answer_id]: {
+                                            ...previous[answer.answer_id],
+                                            marksAwarded: event.target.value
+                                        }
+                                    }))
+                                }
+                                placeholder={`Out of ${answer.question_marks}`}
+                            />
+
+                            <label>
+                                <strong>Teacher feedback</strong>
+                            </label>
+
+                            <textarea
+                                value={
+                                    markingInputs[answer.answer_id]?.teacherFeedback
+                                    ?? answer.teacher_feedback
+                                    ?? ""
+                                }
+                                disabled={
+                                    submission.status === "graded"
+                                }
+                                onChange={event =>
+                                    setMarkingInputs(previous => ({
+                                        ...previous,
+                                        [answer.answer_id]: {
+                                            ...previous[answer.answer_id],
+                                            teacherFeedback: event.target.value
+                                        }
+                                    }))
+                                }
+                                placeholder="Write feedback for the student..."
+                            />
+
+                            {submission.status !== "graded" && (
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        saveStudentMark(
+                                            submission.id,
+                                            answer.answer_id
+                                        )
+                                    }
+                                >
+                                    💾 Save Mark
+                                </button>
+
+                            )}
+
+                            {answer.teacher_feedback && (
+                                <p>
+                                    <strong>Saved feedback:</strong>{" "}
+                                    {answer.teacher_feedback}
+                                </p>
+                            )}
+
+                        </div>
 
                         <hr />
+
                     </div>
+
                 ))}
+
+                <h4>📊 Submission Results</h4>
+
+                <p>
+                    <strong>Total marks:</strong>{" "}
+                    {submission.answers.reduce(
+                        (total, answer) =>
+                            total +
+                            (Number(answer.marks_awarded) || 0),
+                        0
+                    )}
+                    {" / "}
+                    {submission.answers.reduce(
+                        (total, answer) =>
+                            total +
+                            Number(answer.question_marks || 0),
+                        0
+                    )}
+                </p>
+
+                {submission.status === "submitted" && (
+
+                    <button
+                        type="button"
+                        onClick={() =>
+                            releaseStudentResults(submission.id)
+                        }
+                    >
+                        📢 Release Results
+                    </button>
+
+                )}
+
+                {submission.status === "graded" && (
+                    <p>✅ Results released to student.</p>
+                )}
+
             </div>
+
         ))
+
     )}
+
 </div>
-
-                    {/* MARKING */}
-
-                    <div className="dashboard-card">
-                        <h3>📊 Marking & Results</h3>
-                        <p>Grade work and provide feedback.</p>
-                    </div>
 
                     {/* LEARNING LIBRARY */}
 
@@ -2604,8 +3139,193 @@ if (user && user.role === "student" && selectedStudentAssignment) {
                             <p>No courses found for your grade.</p>
                         )}
                     </div>
+{/* ========================================
+    STUDENT PROFILE
+======================================== */}
+
+<div className="student-profile-section">
+
+    <button
+    type="button"
+    className="edit-profile-button"
+    onClick={() => {
+        setShowAvatarOptions(!showAvatarOptions);
+        setAvatarMessage("");
+    }}
+>
+    🎨 Change Avatar
+</button>
+    <section className="student-profile-card">
+<div className="avatar-controls">
+
+    <label className="avatar-upload-button">
+        📷 Upload Picture
+
+        <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={uploadStudentAvatar}
+            hidden
+        />
+    </label>
+
+    <button
+        type="button"
+        className="avatar-choose-button"
+        onClick={() => setShowAvatarOptions(!showAvatarOptions)}
+    >
+        🎨 Choose Avatar
+    </button>
+
+</div>
+
+{showAvatarOptions && (
+    <div className="avatar-gallery">
+
+        <h3>Choose Your Avatar ⭐</h3>
+        <button
+    type="button"
+    className="avatar-reset-button"
+    onClick={resetStudentAvatar}
+>
+    🔤 Use Default Initial
+</button>
+
+        <div className="avatar-gallery-grid">
+
+            {illustratedAvatars.map((avatar) => (
+                <button
+                    type="button"
+                    key={avatar.id}
+                    className={
+                        selectedAvatarKey === avatar.id
+                            ? "avatar-option selected"
+                            : "avatar-option"
+                    }
+                    onClick={() => chooseIllustratedAvatar(avatar.id)}
+                >
+                    <img
+                        src={avatar.image}
+                        alt={avatar.id}
+                    />
+                </button>
+            ))}
+
+        </div>
+    </div>
+)}
+
+{avatarMessage && (
+    <p className="avatar-message">{avatarMessage}</p>
+)}
+       <div className="profile-avatar">
+
+    {avatarUrl ? (
+        <img
+            src={avatarUrl}
+            alt="Student profile"
+        />
+    ) : selectedAvatarKey ? (
+        <img
+            src={
+                illustratedAvatars.find(
+                    avatar => avatar.id === selectedAvatarKey
+                )?.image
+            }
+            alt="Selected illustrated avatar"
+        />
+    ) : (
+        user.full_name?.charAt(0).toUpperCase() ||
+        user.fullName?.charAt(0).toUpperCase() ||
+        "S"
+    )}
+
+</div>
+
+        <div className="profile-information">
+
+            <span className="profile-label">MY PROFILE</span>
+
+            <h2>
+                {user.full_name || user.fullName}
+            </h2>
+
+            <p>🆔 Student ID: {user.id}</p>
+
+            <p>
+                🎓 {grade?.grade_name || "Grade not assigned"}
+            </p>
+
+            <p>
+                📚 {courses.length} enrolled course(s)
+            </p>
+
+            <p>✉️ {user.email}</p>
+
+        </div>
+
+        <button
+            type="button"
+            className="edit-profile-button"
+            onClick={() => {
+                setEditProfileName(user.full_name || user.fullName || "");
+                setProfileMessage("");
+                setShowEditProfile(true);
+            }}
+        >
+            ✏️ Edit Profile
+        </button>
+
+    </section>
+
+    {showEditProfile && (
+        <section className="dashboard-card profile-edit-form">
+
+            <h2>Edit Your Profile</h2>
+
+            <label htmlFor="profile-full-name">Full name</label>
+
+            <input
+                id="profile-full-name"
+                type="text"
+                value={editProfileName}
+                onChange={(event) => setEditProfileName(event.target.value)}
+                maxLength={100}
+            />
+
+            <div className="profile-edit-actions">
+
+                <button
+                    type="button"
+                    onClick={updateStudentProfile}
+                    disabled={!editProfileName.trim()}
+                >
+                    Save Changes
+                </button>
+
+                <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => setShowEditProfile(false)}
+                >
+                    Cancel
+                </button>
+
+            </div>
+
+        </section>
+    )}
+
+    {profileMessage && (
+        <p role="status" className="notice">
+            {profileMessage}
+        </p>
+    )}
+
+</div>
 
                     {/* OFFICIAL LEARNING LIBRARY */}
+
 
 <section className="dashboard-card">
 
@@ -2729,10 +3449,140 @@ onClick={() => {
     )}
 </div>
 
-                    <div className="dashboard-card">
-                        <h3>🏆 My Results</h3>
-                        <p>View your released marks and feedback.</p>
+                   {/* ========================================
+    STUDENT: MY RESULTS
+======================================== */}
+
+<div className="dashboard-card student-results-section">
+
+    <div className="results-heading">
+        <h3>🏆 My Results</h3>
+        <p>View your released marks and teacher feedback.</p>
+    </div>
+
+    <button
+        type="button"
+        className="refresh-results-button"
+        onClick={loadStudentResults}
+        disabled={studentResultsLoading}
+    >
+        {studentResultsLoading
+            ? "Refreshing..."
+            : "🔄 Refresh Results"}
+    </button>
+
+    {studentResultsLoading && (
+        <p>Loading your results...</p>
+    )}
+
+    {studentResultsError && (
+        <p role="alert" className="error-message">
+            ❌ {studentResultsError}
+        </p>
+    )}
+
+    {!studentResultsLoading &&
+        !studentResultsError &&
+        studentResults.length === 0 && (
+            <p>
+                📖 No results have been released yet.
+                Check back later!
+            </p>
+        )}
+
+    {!studentResultsLoading &&
+        studentResults.map(result => {
+
+            const percentage = result.maximum_marks > 0
+                ? Math.round(
+                    (Number(result.total_marks) /
+                    Number(result.maximum_marks)) * 100
+                  )
+                : 0;
+
+            return (
+                <div
+                    className="student-result-card"
+                    key={result.submission_id}
+                >
+
+                    <div className="result-card-header">
+
+                        <div>
+                            <span className="result-label">
+                                RELEASED RESULT
+                            </span>
+
+                            <h3>📋 {result.assignment_title}</h3>
+                        </div>
+
+                        <div className="result-score-badge">
+                            <strong>
+                                {result.total_marks} / {result.maximum_marks}
+                            </strong>
+
+                            <span>{percentage}%</span>
+                        </div>
+
                     </div>
+
+                    <p className="result-release-date">
+                        📅 <strong>Released:</strong>{" "}
+                        {new Date(
+                            result.results_released_at
+                        ).toLocaleDateString()}
+                    </p>
+
+                    <div className="result-progress-track">
+                        <div
+                            className="result-progress-fill"
+                            style={{
+                                width: `${percentage}%`
+                            }}
+                        />
+                    </div>
+
+                    <h4 className="question-results-heading">
+                        📝 Question Results
+                    </h4>
+
+                    {result.answers.map((answer, index) => (
+
+                        <div
+                            className="result-question-card"
+                            key={index}
+                        >
+
+                            <h4>Question {index + 1}</h4>
+
+                            <p className="result-question-text">
+                                {answer.question_text}
+                            </p>
+
+                            <div className="result-marks">
+                                ⭐ Marks: {answer.marks_awarded} / {answer.maximum_marks}
+                            </div>
+
+                            <div className="teacher-feedback-box">
+
+                                <strong>👩‍🏫 Teacher Feedback</strong>
+
+                                <p>
+                                    {answer.teacher_feedback ||
+                                        "No feedback provided."}
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                    ))}
+
+                </div>
+            );
+        })}
+
+</div>
 
                 </section>
 
@@ -2876,7 +3726,8 @@ console.log("VIEWER CHECK:", {
 
             </main>
         );
-    }// ========================================
+    }
+    // ========================================
     // LOGIN AND REGISTRATION
     // ========================================
 

@@ -22,7 +22,48 @@ app.use(express.json());
 // ========================================
 // OFFICIAL PDF UPLOAD CONFIGURATION
 // ========================================
+// ========================================
+// STUDENT AVATAR IMAGE UPLOAD
+// ========================================
 
+const avatarUpload = multer({
+    storage: multer.memoryStorage(),
+
+    limits: {
+        fileSize: 3 * 1024 * 1024,
+        files: 1
+    },
+
+    fileFilter: (req, file, callback) => {
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.mimetype)) {
+            return callback(
+                new Error("Only JPG, PNG, and WEBP images are allowed.")
+            );
+        }
+
+        callback(null, true);
+    }
+});
+
+function handleAvatarUpload(req, res, next) {
+    avatarUpload.single("avatar")(req, res, (error) => {
+        if (error) {
+            return res.status(400).json({
+                message: error.code === "LIMIT_FILE_SIZE"
+                    ? "Profile pictures must be 3 MB or smaller."
+                    : error.message
+            });
+        }
+
+        next();
+    });
+}
 const pdfUpload = multer({
     storage: multer.memoryStorage(),
 
@@ -279,7 +320,343 @@ app.post("/api/register", async (req, res) => {
         });
     }
 });
+// ========================================
+// STUDENT: UPDATE PROFILE
+// ========================================
 
+app.patch(
+    "/api/student/profile",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "student") {
+                return res.status(403).json({
+                    message: "Only students can update their profile."
+                });
+            }
+
+            const { fullName } = req.body;
+
+            if (
+                typeof fullName !== "string" ||
+                !fullName.trim() ||
+                fullName.trim().length > 100
+            ) {
+                return res.status(400).json({
+                    message: "Please enter a valid name (maximum 100 characters)."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET full_name = $1
+                 WHERE id = $2
+                   AND role = 'student'
+                 RETURNING id, full_name, email`,
+                [fullName.trim(), req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Student profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Profile updated successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Update profile error:", error);
+
+            return res.status(500).json({
+                message: "Could not update your profile."
+            });
+        }
+    }
+);
+// ========================================
+// STUDENT: UPLOAD PROFILE AVATAR
+// ========================================
+
+app.post(
+    "/api/student/avatar",
+    authenticateToken,
+    handleAvatarUpload,
+    async (req, res) => {
+        let uploadedPath = null;
+
+        try {
+            if (req.user.role !== "student") {
+                return res.status(403).json({
+                    message: "Only students can upload profile pictures."
+                });
+            }
+
+            if (!req.file) {
+                return res.status(400).json({
+                    message: "Please select an image."
+                });
+            }
+
+            const extensionMap = {
+                "image/jpeg": "jpg",
+                "image/png": "png",
+                "image/webp": "webp"
+            };
+
+            const extension = extensionMap[req.file.mimetype];
+
+            const { randomUUID } = require("crypto");
+
+            uploadedPath =
+                `${req.user.id}/${randomUUID()}.${extension}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from("madrasah-student-avatars")
+                .upload(uploadedPath, req.file.buffer, {
+                    contentType: req.file.mimetype,
+                    upsert: false
+                });
+
+            if (uploadError) {
+                console.error("Avatar upload error:", uploadError);
+
+                return res.status(500).json({
+                    message: "Could not upload your profile picture."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET avatar_type = 'uploaded',
+                     avatar_url = $1
+                 WHERE id = $2
+                   AND role = 'student'
+                 RETURNING id, full_name, email, avatar_type, avatar_url`,
+                [uploadedPath, req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                await supabase.storage
+                    .from("madrasah-student-avatars")
+                    .remove([uploadedPath]);
+
+                return res.status(404).json({
+                    message: "Student profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Profile picture uploaded successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Avatar upload error:", error);
+
+            if (uploadedPath) {
+                await supabase.storage
+                    .from("madrasah-student-avatars")
+                    .remove([uploadedPath]);
+            }
+
+            return res.status(500).json({
+                message: "Could not update your profile picture."
+            });
+        }
+    }
+);
+// ========================================
+// STUDENT: GET PROFILE AVATAR
+// ========================================
+
+app.get(
+    "/api/student/avatar",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "student") {
+                return res.status(403).json({
+                    message: "Only students can access this route."
+                });
+            }
+
+            const result = await pool.query(
+                `SELECT avatar_type, avatar_url
+                 FROM users
+                 WHERE id = $1
+                   AND role = 'student'`,
+                [req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Student profile not found."
+                });
+            }
+
+            const { avatar_type, avatar_url } = result.rows[0];
+
+            if (avatar_type === "illustrated") {
+    return res.json({
+        avatarType: "illustrated",
+        avatarUrl: null,
+        avatarKey: avatar_url
+    });
+}
+
+if (avatar_type !== "uploaded" || !avatar_url) {
+    return res.json({
+        avatarType: "initial",
+        avatarUrl: null,
+        avatarKey: null
+    });
+}
+
+            // Only allow this student to access their own image.
+            if (!avatar_url.startsWith(`${req.user.id}/`)) {
+                return res.status(403).json({
+                    message: "Invalid avatar location."
+                });
+            }
+
+            const { data, error } = await supabase.storage
+                .from("madrasah-student-avatars")
+                .createSignedUrl(avatar_url, 60 * 60);
+
+            if (error) {
+                console.error("Avatar URL error:", error);
+
+                return res.status(500).json({
+                    message: "Could not load profile picture."
+                });
+            }
+
+            return res.json({
+                avatarType: "uploaded",
+                avatarUrl: data.signedUrl
+            });
+
+        } catch (error) {
+            console.error("Get avatar error:", error);
+
+            return res.status(500).json({
+                message: "Could not load profile picture."
+            });
+        }
+    }
+);
+// ========================================
+// STUDENT: CHOOSE ILLUSTRATED AVATAR
+// ========================================
+
+app.patch(
+    "/api/student/avatar/illustrated",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "student") {
+                return res.status(403).json({
+                    message: "Only students can change their avatar."
+                });
+            }
+
+            const { avatarId } = req.body;
+
+            const allowedAvatars = [
+                "avatar-01",
+                "avatar-02",
+                "avatar-03",
+                "avatar-04",
+                "avatar-05",
+                "avatar-06",
+                "avatar-07",
+                "avatar-08"
+            ];
+
+            if (!allowedAvatars.includes(avatarId)) {
+                return res.status(400).json({
+                    message: "Invalid avatar selection."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET avatar_type = 'illustrated',
+                     avatar_url = $1
+                 WHERE id = $2
+                   AND role = 'student'
+                 RETURNING id, full_name, email, avatar_type, avatar_url`,
+                [avatarId, req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Student profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Avatar updated successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Illustrated avatar error:", error);
+
+            return res.status(500).json({
+                message: "Could not update your avatar."
+            });
+        }
+    }
+);
+// ========================================
+// STUDENT: RESET PROFILE AVATAR
+// ========================================
+
+app.patch(
+    "/api/student/avatar/reset",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "student") {
+                return res.status(403).json({
+                    message: "Only students can reset their avatar."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET avatar_type = 'initial',
+                     avatar_url = NULL
+                 WHERE id = $1
+                   AND role = 'student'
+                 RETURNING id, full_name, email, avatar_type, avatar_url`,
+                [req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Student profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Profile avatar reset successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Avatar reset error:", error);
+
+            return res.status(500).json({
+                message: "Could not reset your avatar."
+            });
+        }
+    }
+);
 // ========================================
 // STUDENT: MY GRADE
 // ========================================
@@ -702,6 +1079,105 @@ app.post(
             if (connection) {
                 connection.release();
             }
+        }
+    }
+);
+// ========================================
+// STUDENT: VIEW RELEASED RESULTS
+// ========================================
+
+app.get(
+    "/api/student/results",
+    authenticateToken,
+    async (req, res) => {
+
+        if (req.user.role !== "student") {
+            return res.status(403).json({
+                message: "Student access required."
+            });
+        }
+
+        try {
+            const result = await pool.query(
+                `SELECT
+                    ss.id AS submission_id,
+                    a.title AS assignment_title,
+                    ss.results_released_at,
+
+                    aq.id AS question_id,
+                    aq.question_text,
+                    aq.marks AS maximum_marks,
+
+                    sa.marks_awarded,
+                    sa.teacher_feedback
+
+                FROM student_submissions ss
+
+                JOIN assignments a
+                    ON ss.assignment_id = a.id
+
+                JOIN assignment_questions aq
+                    ON aq.assignment_id = a.id
+
+                JOIN student_answers sa
+                    ON sa.submission_id = ss.id
+                    AND sa.question_id = aq.id
+
+                WHERE ss.student_id = $1
+                  AND ss.status = 'graded'
+                  AND ss.results_released_at IS NOT NULL
+
+                ORDER BY
+                    ss.results_released_at DESC,
+                    aq.question_order ASC`,
+                [req.user.id]
+            );
+
+            const resultsMap = {};
+
+            result.rows.forEach(row => {
+
+                if (!resultsMap[row.submission_id]) {
+                    resultsMap[row.submission_id] = {
+                        submission_id: row.submission_id,
+                        assignment_title: row.assignment_title,
+                        results_released_at: row.results_released_at,
+                        total_marks: 0,
+                        maximum_marks: 0,
+                        answers: []
+                    };
+                }
+
+                const submission =
+                    resultsMap[row.submission_id];
+
+                submission.total_marks +=
+                    Number(row.marks_awarded);
+
+                submission.maximum_marks +=
+                    Number(row.maximum_marks);
+
+                submission.answers.push({
+                    question_text: row.question_text,
+                    marks_awarded: Number(row.marks_awarded),
+                    maximum_marks: Number(row.maximum_marks),
+                    teacher_feedback: row.teacher_feedback
+                });
+
+            });
+
+            return res.json({
+                results: Object.values(resultsMap)
+            });
+
+        } catch (error) {
+
+            console.error("Student results error:", error);
+
+            return res.status(500).json({
+                message: "Could not load your results."
+            });
+
         }
     }
 );
@@ -1660,6 +2136,137 @@ app.patch(
 
             return res.status(500).json({
                 message: "Could not save marks."
+            });
+
+        } finally {
+            client.release();
+        }
+    }
+);
+// ========================================
+// RELEASE STUDENT RESULTS
+// ========================================
+
+app.patch(
+    "/api/teacher/submissions/:submissionId/release",
+    authenticateToken,
+    async (req, res) => {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({
+                message: "Teacher access required."
+            });
+        }
+
+        const { submissionId } = req.params;
+
+        if (!/^\d+$/.test(submissionId)) {
+            return res.status(400).json({
+                message: "Invalid submission ID."
+            });
+        }
+
+        const client = await pool.connect();
+
+        try {
+            await client.query("BEGIN");
+
+            // Check ownership and lock the submission
+            const submissionResult = await client.query(
+                `SELECT
+                    ss.id,
+                    ss.status,
+                    ss.results_released_at
+                 FROM student_submissions ss
+                 JOIN assignments a
+                    ON ss.assignment_id = a.id
+                 WHERE ss.id = $1
+                   AND a.teacher_id = $2
+                 FOR UPDATE OF ss`,
+                [submissionId, req.user.id]
+            );
+
+            if (submissionResult.rows.length === 0) {
+                await client.query("ROLLBACK");
+
+                return res.status(404).json({
+                    message: "Submission not found."
+                });
+            }
+
+            const submission = submissionResult.rows[0];
+
+            if (
+                submission.status !== "submitted" ||
+                submission.results_released_at !== null
+            ) {
+                await client.query("ROLLBACK");
+
+                return res.status(409).json({
+                    message: "This submission cannot be released."
+                });
+            }
+
+            // Calculate marks and check that every question is marked
+            const markingResult = await client.query(
+                `SELECT
+                    COUNT(aq.id)::integer AS total_questions,
+                    COUNT(sa.id)::integer AS answered_questions,
+                    COUNT(sa.marks_awarded)::integer AS marked_questions,
+                    COALESCE(SUM(sa.marks_awarded), 0)::integer AS total_marks,
+                    COALESCE(SUM(aq.marks), 0)::integer AS maximum_marks
+
+                 FROM student_submissions ss
+
+                 JOIN assignment_questions aq
+                    ON aq.assignment_id = ss.assignment_id
+
+                 LEFT JOIN student_answers sa
+                    ON sa.submission_id = ss.id
+                   AND sa.question_id = aq.id
+
+                 WHERE ss.id = $1`,
+                [submissionId]
+            );
+
+            const marking = markingResult.rows[0];
+
+            if (
+                marking.total_questions === 0 ||
+                marking.answered_questions !== marking.total_questions ||
+                marking.marked_questions !== marking.total_questions
+            ) {
+                await client.query("ROLLBACK");
+
+                return res.status(400).json({
+                    message: "Please mark every question before releasing results."
+                });
+            }
+
+            // Release the results
+            await client.query(
+                `UPDATE student_submissions
+                 SET
+                    status = 'graded',
+                    results_released_at = NOW()
+                 WHERE id = $1`,
+                [submissionId]
+            );
+
+            await client.query("COMMIT");
+
+            return res.json({
+                message: "Results released successfully.",
+                total_marks: marking.total_marks,
+                maximum_marks: marking.maximum_marks
+            });
+
+        } catch (error) {
+            await client.query("ROLLBACK");
+
+            console.error("Release results error:", error);
+
+            return res.status(500).json({
+                message: "Could not release results."
             });
 
         } finally {
