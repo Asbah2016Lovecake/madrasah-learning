@@ -377,6 +377,107 @@ app.patch(
     }
 );
 // ========================================
+// TEACHER: UPDATE PROFILE
+// ========================================
+
+app.patch(
+    "/api/teacher/profile",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "teacher") {
+                return res.status(403).json({
+                    message: "Only teachers can update their profile."
+                });
+            }
+
+            const { fullName } = req.body;
+
+            if (
+                typeof fullName !== "string" ||
+                !fullName.trim() ||
+                fullName.trim().length > 100
+            ) {
+                return res.status(400).json({
+                    message: "Please enter a valid name (maximum 100 characters)."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET full_name = $1
+                 WHERE id = $2
+                   AND role = 'teacher'
+                 RETURNING id, full_name, email`,
+                [fullName.trim(), req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Teacher profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Profile updated successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Update teacher profile error:", error);
+
+            return res.status(500).json({
+                message: "Could not update your profile."
+            });
+        }
+    }
+);
+// ========================================
+// TEACHER: RESET PROFILE AVATAR
+// ========================================
+
+app.patch(
+    "/api/teacher/avatar/reset",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "teacher") {
+                return res.status(403).json({
+                    message: "Only teachers can reset their avatar."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET avatar_type = 'initial',
+                     avatar_url = NULL
+                 WHERE id = $1
+                   AND role = 'teacher'
+                 RETURNING id, full_name, email, avatar_type, avatar_url`,
+                [req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Teacher profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Profile picture reset successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Reset teacher avatar error:", error);
+
+            return res.status(500).json({
+                message: "Could not reset your profile picture."
+            });
+        }
+    }
+);
+// ========================================
 // STUDENT: UPLOAD PROFILE AVATAR
 // ========================================
 
@@ -469,6 +570,104 @@ app.post(
     }
 );
 // ========================================
+// TEACHER: UPLOAD PROFILE AVATAR
+// ========================================
+
+app.post(
+    "/api/teacher/avatar",
+    authenticateToken,
+    handleAvatarUpload,
+    async (req, res) => {
+        let uploadedPath = null;
+
+        try {
+            if (req.user.role !== "teacher") {
+                return res.status(403).json({
+                    message: "Only teachers can upload profile pictures."
+                });
+            }
+
+            if (!req.file) {
+                return res.status(400).json({
+                    message: "Please select an image."
+                });
+            }
+
+            const extensionMap = {
+                "image/jpeg": "jpg",
+                "image/png": "png",
+                "image/webp": "webp"
+            };
+
+            const extension = extensionMap[req.file.mimetype];
+
+            if (!extension) {
+                return res.status(400).json({
+                    message: "Unsupported image format."
+                });
+            }
+
+            const { randomUUID } = require("crypto");
+
+            uploadedPath =
+                `${req.user.id}/${randomUUID()}.${extension}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from("madrasah-teacher-avatars")
+                .upload(uploadedPath, req.file.buffer, {
+                    contentType: req.file.mimetype,
+                    upsert: false
+                });
+
+            if (uploadError) {
+                console.error("Teacher avatar upload error:", uploadError);
+
+                return res.status(500).json({
+                    message: "Could not upload your profile picture."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET avatar_type = 'uploaded',
+                     avatar_url = $1
+                 WHERE id = $2
+                   AND role = 'teacher'
+                 RETURNING id, full_name, email, avatar_type, avatar_url`,
+                [uploadedPath, req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                await supabase.storage
+                    .from("madrasah-teacher-avatars")
+                    .remove([uploadedPath]);
+
+                return res.status(404).json({
+                    message: "Teacher profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Profile picture uploaded successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Teacher avatar upload error:", error);
+
+            if (uploadedPath) {
+                await supabase.storage
+                    .from("madrasah-teacher-avatars")
+                    .remove([uploadedPath]);
+            }
+
+            return res.status(500).json({
+                message: "Could not update your profile picture."
+            });
+        }
+    }
+);
+// ========================================
 // STUDENT: GET PROFILE AVATAR
 // ========================================
 
@@ -549,6 +748,85 @@ if (avatar_type !== "uploaded" || !avatar_url) {
     }
 );
 // ========================================
+// GET TEACHER AVATAR
+// ========================================
+
+app.get(
+    "/api/teacher/avatar",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "teacher") {
+                return res.status(403).json({
+                    message: "Only teachers can access this route."
+                });
+            }
+
+            const result = await pool.query(
+                `SELECT avatar_type, avatar_url
+                 FROM users
+                 WHERE id = $1
+                   AND role = 'teacher'`,
+                [req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Teacher profile not found."
+                });
+            }
+
+            const { avatar_type, avatar_url } = result.rows[0];
+
+            if (avatar_type === "illustrated") {
+                return res.json({
+                    avatarType: "illustrated",
+                    avatarUrl: null,
+                    avatarKey: avatar_url
+                });
+            }
+
+            if (avatar_type !== "uploaded" || !avatar_url) {
+                return res.json({
+                    avatarType: "initial",
+                    avatarUrl: null,
+                    avatarKey: null
+                });
+            }
+
+            if (!avatar_url.startsWith(`${req.user.id}/`)) {
+                return res.status(403).json({
+                    message: "Invalid avatar location."
+                });
+            }
+
+            const { data, error } = await supabase.storage
+                .from("madrasah-teacher-avatars")
+                .createSignedUrl(avatar_url, 60 * 60);
+
+            if (error) {
+                console.error("Teacher avatar URL error:", error);
+
+                return res.status(500).json({
+                    message: "Could not load profile picture."
+                });
+            }
+
+            return res.json({
+                avatarType: "uploaded",
+                avatarUrl: data.signedUrl
+            });
+
+        } catch (error) {
+            console.error("Get teacher avatar error:", error);
+
+            return res.status(500).json({
+                message: "Could not load profile picture."
+            });
+        }
+    }
+);
+// ========================================
 // STUDENT: CHOOSE ILLUSTRATED AVATAR
 // ========================================
 
@@ -565,16 +843,10 @@ app.patch(
 
             const { avatarId } = req.body;
 
-            const allowedAvatars = [
-                "avatar-01",
-                "avatar-02",
-                "avatar-03",
-                "avatar-04",
-                "avatar-05",
-                "avatar-06",
-                "avatar-07",
-                "avatar-08"
-            ];
+            const allowedAvatars = Array.from(
+    { length: 32 },
+    (_, index) => `avatar-${String(index + 1).padStart(2, "0")}`
+);
 
             if (!allowedAvatars.includes(avatarId)) {
                 return res.status(400).json({
@@ -605,6 +877,118 @@ app.patch(
 
         } catch (error) {
             console.error("Illustrated avatar error:", error);
+
+            return res.status(500).json({
+                message: "Could not update your avatar."
+            });
+        }
+    }
+);
+// ========================================
+// CHANGE TEACHER ILLUSTRATED AVATAR
+// ========================================
+
+app.patch(
+    "/api/teacher/avatar/illustrated",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "teacher") {
+                return res.status(403).json({
+                    message: "Only teachers can change their avatar."
+                });
+            }
+
+            const { avatarId } = req.body;
+
+            const allowedAvatars = Array.from(
+                { length: 24 },
+                (_, index) =>
+                    `teacher-avatar-${String(index + 1).padStart(2, "0")}`
+            );
+
+            app.patch(
+    "/api/student/avatar/illustrated",
+    authenticateToken,
+    async (req, res) => {
+        try {
+            if (req.user.role !== "student") {
+                return res.status(403).json({
+                    message: "Only students can change their avatar."
+                });
+            }
+
+            const { avatarId } = req.body;
+
+            const allowedAvatars = Array.from(
+    { length: 32 },
+    (_, index) => `avatar-${String(index + 1).padStart(2, "0")}`
+);
+
+            if (!allowedAvatars.includes(avatarId)) {
+                return res.status(400).json({
+                    message: "Invalid avatar selection."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET avatar_type = 'illustrated',
+                     avatar_url = $1
+                 WHERE id = $2
+                   AND role = 'student'
+                 RETURNING id, full_name, email, avatar_type, avatar_url`,
+                [avatarId, req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Student profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Avatar updated successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Illustrated avatar error:", error);
+
+            return res.status(500).json({
+                message: "Could not update your avatar."
+            });
+        }
+    }
+);if (!allowedAvatars.includes(avatarId)) {
+                return res.status(400).json({
+                    message: "Invalid teacher avatar selection."
+                });
+            }
+
+            const result = await pool.query(
+                `UPDATE users
+                 SET avatar_type = 'illustrated',
+                     avatar_url = $1
+                 WHERE id = $2
+                   AND role = 'teacher'
+                 RETURNING id, full_name, email, avatar_type, avatar_url`,
+                [avatarId, req.user.id]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    message: "Teacher profile not found."
+                });
+            }
+
+            return res.json({
+                message: "Avatar updated successfully!",
+                user: result.rows[0]
+            });
+
+        } catch (error) {
+            console.error("Teacher illustrated avatar error:", error);
 
             return res.status(500).json({
                 message: "Could not update your avatar."

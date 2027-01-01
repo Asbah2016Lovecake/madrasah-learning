@@ -8,6 +8,56 @@ import avatar05 from "./avatars/avatar-05.png";
 import avatar06 from "./avatars/avatar-06.png";
 import avatar07 from "./avatars/avatar-07.png";
 import avatar08 from "./avatars/avatar-08.png";
+import avatar09 from "./avatars/avatar-09.png";
+import avatar10 from "./avatars/avatar-10.png";
+import avatar11 from "./avatars/avatar-11.png";
+import avatar12 from "./avatars/avatar-12.png";
+import avatar13 from "./avatars/avatar-13.png";
+import avatar14 from "./avatars/avatar-14.png";
+import avatar15 from "./avatars/avatar-15.png";
+import avatar16 from "./avatars/avatar-16.png";
+import avatar17 from "./avatars/avatar-17.png";
+import avatar18 from "./avatars/avatar-18.png";
+import avatar19 from "./avatars/avatar-19.png";
+import avatar20 from "./avatars/avatar-20.png";
+import avatar21 from "./avatars/avatar-21.png";
+import avatar22 from "./avatars/avatar-22.png";
+import avatar23 from "./avatars/avatar-23.png";
+import avatar24 from "./avatars/avatar-24.png";
+import avatar25 from "./avatars/avatar-25.png";
+import avatar26 from "./avatars/avatar-26.png";
+import avatar27 from "./avatars/avatar-27.png";
+import avatar28 from "./avatars/avatar-28.png";
+import avatar29 from "./avatars/avatar-29.png";
+import avatar30 from "./avatars/avatar-30.png";
+import avatar31 from "./avatars/avatar-31.png";
+import avatar32 from "./avatars/avatar-32.png";
+// TEACHER AVATAR IMPORTS
+import teacherAvatar01 from "./teacher-avatars/teacher-avatar-01.png";
+import teacherAvatar02 from "./teacher-avatars/teacher-avatar-02.png";
+import teacherAvatar03 from "./teacher-avatars/teacher-avatar-03.png";
+import teacherAvatar04 from "./teacher-avatars/teacher-avatar-04.png";
+import teacherAvatar05 from "./teacher-avatars/teacher-avatar-05.png";
+import teacherAvatar06 from "./teacher-avatars/teacher-avatar-06.png";
+import teacherAvatar07 from "./teacher-avatars/teacher-avatar-07.png";
+import teacherAvatar08 from "./teacher-avatars/teacher-avatar-08.png";
+import teacherAvatar09 from "./teacher-avatars/teacher-avatar-09.png";
+import teacherAvatar10 from "./teacher-avatars/teacher-avatar-10.png";
+import teacherAvatar11 from "./teacher-avatars/teacher-avatar-11.png";
+import teacherAvatar12 from "./teacher-avatars/teacher-avatar-12.png";
+import teacherAvatar13 from "./teacher-avatars/teacher-avatar-13.png";
+import teacherAvatar14 from "./teacher-avatars/teacher-avatar-14.png";
+import teacherAvatar15 from "./teacher-avatars/teacher-avatar-15.png";
+import teacherAvatar16 from "./teacher-avatars/teacher-avatar-16.png";
+import teacherAvatar17 from "./teacher-avatars/teacher-avatar-17.png";
+import teacherAvatar18 from "./teacher-avatars/teacher-avatar-18.png";
+import teacherAvatar19 from "./teacher-avatars/teacher-avatar-19.png";
+import teacherAvatar20 from "./teacher-avatars/teacher-avatar-20.png";
+import teacherAvatar21 from "./teacher-avatars/teacher-avatar-21.png";
+import teacherAvatar22 from "./teacher-avatars/teacher-avatar-22.png";
+import teacherAvatar23 from "./teacher-avatars/teacher-avatar-23.png";
+import teacherAvatar24 from "./teacher-avatars/teacher-avatar-24.png";
+
 // ========================================
 // ILLUSTRATED STUDENT AVATARS
 // ========================================
@@ -20,8 +70,65 @@ const illustratedAvatars = [
     { id: "avatar-05", image: avatar05 },
     { id: "avatar-06", image: avatar06 },
     { id: "avatar-07", image: avatar07 },
-    { id: "avatar-08", image: avatar08 }
+    { id: "avatar-08", image: avatar08 },
+    { id: "avatar-09", image: avatar09 },
+    { id: "avatar-10", image: avatar10 },
+    { id: "avatar-11", image: avatar11 },
+    { id: "avatar-12", image: avatar12 },
+    { id: "avatar-13", image: avatar13 },
+    { id: "avatar-14", image: avatar14 },
+    { id: "avatar-15", image: avatar15 },
+    { id: "avatar-16", image: avatar16 },
+    { id: "avatar-17", image: avatar17 },
+    { id: "avatar-18", image: avatar18 },
+    { id: "avatar-19", image: avatar19 },
+    { id: "avatar-20", image: avatar20 },
+    { id: "avatar-21", image: avatar21 },
+    { id: "avatar-22", image: avatar22 },
+    { id: "avatar-23", image: avatar23 },
+    { id: "avatar-24", image: avatar24 },
+    { id: "avatar-25", image: avatar25 },
+    { id: "avatar-26", image: avatar26 },
+    { id: "avatar-27", image: avatar27 },
+    { id: "avatar-28", image: avatar28 },
+    { id: "avatar-29", image: avatar29 },
+    { id: "avatar-30", image: avatar30 },
+    { id: "avatar-31", image: avatar31 },
+    { id: "avatar-32", image: avatar32 }
 ];
+
+    // ========================================
+// ILLUSTRATED TEACHER AVATARS
+// ========================================
+
+const illustratedTeacherAvatars = [
+    { id: "teacher-avatar-01", image: teacherAvatar01 },
+    { id: "teacher-avatar-02", image: teacherAvatar02 },
+    { id: "teacher-avatar-03", image: teacherAvatar03 },
+    { id: "teacher-avatar-04", image: teacherAvatar04 },
+    { id: "teacher-avatar-05", image: teacherAvatar05 },
+    { id: "teacher-avatar-06", image: teacherAvatar06 },
+    { id: "teacher-avatar-07", image: teacherAvatar07 },
+    { id: "teacher-avatar-08", image: teacherAvatar08 },
+    { id: "teacher-avatar-09", image: teacherAvatar09 },
+    { id: "teacher-avatar-10", image: teacherAvatar10 },
+    { id: "teacher-avatar-11", image: teacherAvatar11 },
+    { id: "teacher-avatar-12", image: teacherAvatar12 },
+    { id: "teacher-avatar-13", image: teacherAvatar13 },
+    { id: "teacher-avatar-14", image: teacherAvatar14 },
+    { id: "teacher-avatar-15", image: teacherAvatar15 },
+    { id: "teacher-avatar-16", image: teacherAvatar16 },
+    { id: "teacher-avatar-17", image: teacherAvatar17 },
+    { id: "teacher-avatar-18", image: teacherAvatar18 },
+    { id: "teacher-avatar-19", image: teacherAvatar19 },
+    { id: "teacher-avatar-20", image: teacherAvatar20 },
+    { id: "teacher-avatar-21", image: teacherAvatar21 },
+    { id: "teacher-avatar-22", image: teacherAvatar22 },
+    { id: "teacher-avatar-23", image: teacherAvatar23 },
+    { id: "teacher-avatar-24", image: teacherAvatar24 }
+];
+    
+
 function App() {
     const [mode, setMode] = useState("login");
     // ========================================
@@ -34,7 +141,12 @@ const [learningDocuments, setLearningDocuments] = useState([]);
 const [learningDocumentsLoading, setLearningDocumentsLoading] = useState(false);
 const [learningDocumentsError, setLearningDocumentsError] = useState("");
 const [selectedAvatarKey, setSelectedAvatarKey] = useState(null);
-
+// TEACHER PROFILE STATE
+const [teacherAvatarUrl, setTeacherAvatarUrl] = useState(null);
+const [selectedTeacherAvatarKey, setSelectedTeacherAvatarKey] = useState(null);
+const [showTeacherProfile, setShowTeacherProfile] = useState(false);
+const [teacherProfileName, setTeacherProfileName] = useState("");
+const [teacherAvatarFile, setTeacherAvatarFile] = useState(null);
 // STUDENT PROFILE EDITING
 const [showEditProfile, setShowEditProfile] = useState(false);
 const [editProfileName, setEditProfileName] = useState("");
@@ -644,6 +756,146 @@ const updateStudentProfile = async () => {
 
         setProfileMessage("Profile updated successfully! ⭐");
         setShowEditProfile(false);
+
+    } catch (error) {
+        setProfileMessage(error.message);
+    }
+};
+// ========================================
+// UPDATE TEACHER PROFILE
+// ========================================
+
+const updateTeacherProfile = async () => {
+    try {
+        setProfileMessage("");
+
+        const response = await fetch(
+            "http://localhost:3000/api/teacher/profile",
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    fullName: teacherProfileName
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not update profile.");
+        }
+
+        const updatedUser = {
+            ...user,
+            ...data.user
+        };
+
+        setUser(updatedUser);
+        localStorage.setItem("user", JSON.stringify(updatedUser));
+
+        setProfileMessage("Profile updated successfully! ⭐");
+        setShowTeacherProfile(false);
+
+    } catch (error) {
+        setProfileMessage(error.message);
+    }
+};
+// ========================================
+// SELECT TEACHER ILLUSTRATED AVATAR
+// ========================================
+
+const selectTeacherAvatar = async (avatarId) => {
+    try {
+        setProfileMessage("");
+
+        const response = await fetch(
+            "http://localhost:3000/api/teacher/avatar/illustrated",
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    avatarId
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not update avatar.");
+        }
+
+        setSelectedTeacherAvatarKey(avatarId);
+        setTeacherAvatarUrl(null);
+
+        setProfileMessage("Avatar updated successfully! ⭐");
+
+    } catch (error) {
+        setProfileMessage(error.message);
+    }
+};
+// ========================================
+// UPLOAD TEACHER PROFILE PICTURE
+// ========================================
+
+const uploadTeacherAvatar = async () => {
+    if (!teacherAvatarFile) {
+        setProfileMessage("Please select a picture first.");
+        return;
+    }
+
+    try {
+        setProfileMessage("");
+
+        const formData = new FormData();
+        formData.append("avatar", teacherAvatarFile);
+
+        const response = await fetch(
+            "http://localhost:3000/api/teacher/avatar",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not upload picture.");
+        }
+
+        setSelectedTeacherAvatarKey(null);
+        setTeacherAvatarFile(null);
+
+        // Reload the signed image URL.
+        const avatarResponse = await fetch(
+            "http://localhost:3000/api/teacher/avatar",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        );
+
+        const avatarData = await avatarResponse.json();
+
+        if (!avatarResponse.ok) {
+            throw new Error(avatarData.message || "Could not load picture.");
+        }
+
+        setTeacherAvatarUrl(avatarData.avatarUrl || null);
+
+        setProfileMessage("Profile picture uploaded successfully! ⭐");
 
     } catch (error) {
         setProfileMessage(error.message);
@@ -1431,6 +1683,47 @@ setSelectedAvatarKey(data.avatarKey || null);
 
     fetchAvatar();
 }, [token, user?.id]);
+// ========================================
+// LOAD TEACHER AVATAR
+// ========================================
+
+useEffect(() => {
+    async function fetchTeacherAvatar() {
+        if (!token || user?.role !== "teacher") {
+            setTeacherAvatarUrl(null);
+            setSelectedTeacherAvatarKey(null);
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                "http://localhost:3000/api/teacher/avatar",
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message);
+            }
+
+            setTeacherAvatarUrl(data.avatarUrl || null);
+            setSelectedTeacherAvatarKey(data.avatarKey || null);
+
+        } catch (error) {
+            console.error(
+                "Teacher avatar loading error:",
+                error.message
+            );
+        }
+    }
+
+    fetchTeacherAvatar();
+}, [token, user?.id]);
 
     // ========================================
     // LOAD STUDENT COURSES
@@ -1700,9 +1993,44 @@ useEffect(() => {
     if (user && token && user.role === "admin") {
     
         return (
-            <div className="dashboard">
+            <div className="dashboard admin-dashboard">
 
-                <header className="dashboard-header">
+    <aside className="dashboard-sidebar">
+
+        <div className="sidebar-brand">
+            <h2>🌙 Madrasah Learning</h2>
+            <p>Administrator Portal</p>
+        </div>
+
+        <nav className="sidebar-navigation">
+
+            <a href="#admin-dashboard" className="active">
+                🏠 Dashboard
+            </a>
+
+            <a href="#teacher-applications">
+                👩‍🏫 Teacher Applications
+            </a>
+
+            <a href="#teacher-assignments">
+                📋 Teacher Assignments
+            </a>
+
+            <a href="#student-enrolments">
+                🎓 Student Enrolments
+            </a>
+
+            <a href="#learning-library">
+                📚 Learning Library
+            </a>
+
+        </nav>
+
+    </aside>
+
+    <div className="dashboard-main" id="admin-dashboard">
+
+        <header className="dashboard-header">
                     <h1>🔐 Administrator Dashboard</h1>
 
                     <p>
@@ -1725,8 +2053,7 @@ useEffect(() => {
 </button>
                 </header>
 
-                <main className="dashboard-content">
-
+                <main className="dashboard-content" id="teacher-applications">
                     <h2>Teacher Applications</h2>
 
                     <p>
@@ -1806,7 +2133,10 @@ useEffect(() => {
 
                 {/* ADMIN CLASS ASSIGNMENT MANAGEMENT */}
 
-                <section className="assignment-management">
+                <section
+    className="assignment-management"
+    id="teacher-assignments"
+>
 
                     <h2>👩‍🏫 Teacher Assignments</h2>
 
@@ -1886,7 +2216,10 @@ useEffect(() => {
                 </section>
 {/* ADMIN: STUDENT ENROLMENTS */}
 
-<section className="assignment-management">
+<section
+    className="assignment-management"
+    id="student-enrolments"
+>
 
     <h2>🎓 Manage Student Enrolments</h2>
 
@@ -1996,7 +2329,10 @@ useEffect(() => {
 </section>
 {/* ADMIN: OFFICIAL LEARNING LIBRARY */}
 
-<section className="assignment-management">
+<section
+    className="assignment-management"
+    id="learning-library"
+>
 
     <h2>📚 Official Learning Library</h2>
 
@@ -2136,7 +2472,9 @@ useEffect(() => {
 
 </div>
 </section>
-            </div>
+
+        </div>
+        </div>
         );
     }
 
@@ -2170,6 +2508,163 @@ useEffect(() => {
 
                     <p>Welcome to your Teacher Dashboard.</p>
                 </section>
+                {/* ========================================
+    TEACHER PROFILE
+======================================== */}
+
+<section className="teacher-profile-section">
+
+    <div className="teacher-profile-card">
+
+        <div className="profile-avatar">
+
+            {teacherAvatarUrl ? (
+                <img
+                    src={teacherAvatarUrl}
+                    alt="Teacher profile"
+                />
+            ) : selectedTeacherAvatarKey ? (
+                <img
+                    src={
+                        illustratedTeacherAvatars.find(
+                            avatar => avatar.id === selectedTeacherAvatarKey
+                        )?.image
+                    }
+                    alt="Teacher avatar"
+                />
+            ) : (
+                <span>
+                    {(user.full_name || user.fullName || "T")
+                        .charAt(0)
+                        .toUpperCase()}
+                </span>
+            )}
+
+        </div>
+
+        <div className="profile-information">
+
+            <span className="profile-label">
+                TEACHER PROFILE
+            </span>
+
+            <h2>
+                {user.full_name || user.fullName}
+            </h2>
+
+            <p>{user.email}</p>
+
+        </div>
+
+        <button
+            type="button"
+            className="edit-profile-button"
+            onClick={() => {
+                setTeacherProfileName(
+                    user.full_name || user.fullName || ""
+                );
+                setShowTeacherProfile(!showTeacherProfile);
+            }}
+        >
+            ✏️ Edit Profile
+        </button>
+
+    </div>
+
+    {showTeacherProfile && (
+        <div className="profile-edit-form">
+
+            <h3>Edit Teacher Profile</h3>
+
+            <label>Display Name</label>
+
+            <input
+                type="text"
+                value={teacherProfileName}
+                onChange={(e) =>
+                    setTeacherProfileName(e.target.value)
+                }
+                maxLength={100}
+            />
+
+            <button
+                type="button"
+                onClick={updateTeacherProfile}
+            >
+                Save Name
+            </button>
+
+            <hr />
+
+            <h3>Profile Picture</h3>
+
+            <label className="avatar-upload-button">
+                📷 Choose Picture
+
+                <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) =>
+                        setTeacherAvatarFile(e.target.files[0] || null)
+                    }
+                    hidden
+                />
+            </label>
+
+            {teacherAvatarFile && (
+                <p>{teacherAvatarFile.name}</p>
+            )}
+
+            <button
+                type="button"
+                onClick={uploadTeacherAvatar}
+                disabled={!teacherAvatarFile}
+            >
+                Upload Picture
+            </button>
+
+            <hr />
+
+            <h3>Choose an Illustrated Avatar</h3>
+
+            <div className="avatar-gallery">
+
+                {illustratedTeacherAvatars.map((avatar) => (
+                    <button
+                        type="button"
+                        key={avatar.id}
+                        className={
+                            selectedTeacherAvatarKey === avatar.id
+                                ? "avatar-option selected"
+                                : "avatar-option"
+                        }
+                        onClick={() => selectTeacherAvatar(avatar.id)}
+                    >
+                        <img
+                            src={avatar.image}
+                            alt={avatar.id}
+                        />
+                    </button>
+                ))}
+
+            </div>
+
+            <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setShowTeacherProfile(false)}
+            >
+                Close
+            </button>
+
+        </div>
+    )}
+
+    {profileMessage && (
+        <p className="notice">{profileMessage}</p>
+    )}
+
+</section>
 
                 <section className="dashboard-grid">
 
